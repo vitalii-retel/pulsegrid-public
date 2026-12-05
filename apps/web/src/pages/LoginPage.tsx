@@ -18,13 +18,24 @@ import {
 } from "@pulsegrid/design-system";
 import { useAuth } from "../auth/AuthContext.js";
 import { ApiError } from "../lib/api.js";
+import { parseEnumParam, useUrlState } from "../lib/url-state.js";
+
+const LOGIN_TABS = ["signin", "register"] as const;
 
 export function LoginPage() {
   const navigate = useNavigate();
   const { notify } = useToast();
   const { login, register, launchDemo } = useAuth();
 
-  const [mode, setMode] = useState("signin");
+  const { searchParams, updateParams } = useUrlState();
+  const mode = parseEnumParam(searchParams.get("tab"), LOGIN_TABS, "signin");
+  const setMode = (next: string) => {
+    const valid = parseEnumParam(next, LOGIN_TABS, "signin");
+    updateParams(
+      { tab: valid === "signin" ? null : valid },
+      { replace: false },
+    );
+  };
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

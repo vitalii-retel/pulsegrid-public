@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
   Badge,
@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  Select,
   StatusDot,
   useToast,
 } from "@pulsegrid/design-system";
@@ -20,6 +21,7 @@ import {
   type DeviceApiKeyMetadata,
   type DeviceCommandDetail,
   type DeviceContextResponse,
+  type DeviceStatus,
   type IncidentSummary,
   type SimulatorStatus,
   type TelemetryQueryResponse,
@@ -28,9 +30,11 @@ import {
 } from "@pulsegrid/shared";
 import { useAuth } from "../auth/AuthContext.js";
 import { CommandDispatchForm } from "../components/CommandDispatchForm.js";
+import { buildIngestCurlSnippet } from "../components/DeviceRegistrationCard.js";
 import { SecretKeyBanner } from "../components/SecretKeyBanner.js";
 import { SimulatorPanel } from "../components/SimulatorPanel.js";
 import {
+  TIME_WINDOWS,
   TelemetryChart,
   type ZoomRange,
 } from "../components/TelemetryChart.js";
@@ -45,9 +49,23 @@ import {
   operatorSymbol,
   severityBadgeTone,
 } from "../lib/telemetry-utils.js";
+import {
+  parseEnumParam,
+  parseStringParam,
+  parseZoomRangeParams,
+  useUrlState,
+} from "../lib/url-state.js";
+
+const DEVICE_STATUS_OPTIONS: Array<{ value: DeviceStatus; label: string }> = [
+  { value: "ONLINE", label: "ONLINE" },
+  { value: "DEGRADED", label: "DEGRADED" },
+  { value: "OFFLINE", label: "OFFLINE" },
+  { value: "MAINTENANCE", label: "MAINTENANCE" },
+];
 
 export function DeviceDetailPage() {
   const { deviceId } = useParams<{ deviceId: string }>();
+  const navigate = useNavigate();
   const { notify } = useToast();
   const { status: authStatus, activeWorkspace } = useAuth();
 
@@ -64,9 +82,47 @@ export function DeviceDetailPage() {
     null,
   );
   const [simulator, setSimulator] = useState<SimulatorStatus | null>(null);
-  const [windowRange, setWindowRange] = useState<TelemetryWindow>("6h");
-  const [zoomRange, setZoomRange] = useState<ZoomRange | null>(null);
-  const [selectedMetric, setSelectedMetric] = useState<string>("__all__");
+  const { searchParams, updateParams } = useUrlState();
+  const windowRange = parseEnumParam(
+    searchParams.get("window"),
+    TIME_WINDOWS,
+    "6h",
+  );
+  const fromParam = searchParams.get("from");
+  const toParam = searchParams.get("to");
+  const zoomRange = useMemo(
+    () => parseZoomRangeParams(fromParam, toParam),
+    [fromParam, toParam],
+  );
+  const selectedMetric = parseStringParam(
+    searchParams.get("metric"),
+    "__all__",
+  );
+
+  const setWindowRange = (next: TelemetryWindow) => {
+    updateParams(
+      {
+        window: next === "6h" ? null : next,
+        from: null,
+        to: null,
+      },
+      { replace: true },
+    );
+  };
+  const setZoomRange = (next: ZoomRange | null) => {
+    updateParams(
+      next
+        ? { from: next.from, to: next.to }
+        : { from: null, to: null },
+      { replace: true },
+    );
+  };
+  const setSelectedMetric = (next: string) => {
+    updateParams(
+      { metric: next === "__all__" ? null : next },
+      { replace: true },
+    );
+  };
   const [loadedContextKey, setLoadedContextKey] = useState<string | null>(null);
   const [loadedTelemetryKey, setLoadedTelemetryKey] = useState<string | null>(
     null,
@@ -89,6 +145,26 @@ export function DeviceDetailPage() {
   const [keyBusy, setKeyBusy] = useState(false);
   const [newlyCreatedKey, setNewlyCreatedKey] =
     useState<DeviceApiKeyCreated | null>(null);
+
+  // OPERATOR/OWNER edit & delete device state (edit mode synced to URL ?action=edit)
+  const editingDevice = canOperate && searchParams.get("action") === "edit";
+  const [editDraft, setEditDraft] = useState<{
+    deviceId: string;
+    name: string;
+    kind: string;
+    location: string;
+    status: DeviceStatus;
+  } | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const setEditingDevice = (open: boolean) => {
+    if (!open) {
+      setEditDraft(null);
+    }
+    updateParams({ action: open ? "edit" : null }, { replace: false });
+  };
 
   useEffect(() => {
     if (!workspaceId || !deviceId || !contextKey) return;
@@ -336,8 +412,9 @@ export function DeviceDetailPage() {
     const set = new Set<string>();
     for (const m of context?.latestMetrics ?? []) set.add(m.metric);
     for (const s of telemetry?.series ?? []) set.add(s.metric);
+    if (selectedMetric !== "__all__") set.add(selectedMetric);
     return Array.from(set).sort();
-  }, [context, telemetry]);
+  }, [context, telemetry, selectedMetric]);
 
   const matchingAlertRules = useMemo(() => {
     if (!context) return [];
@@ -423,6 +500,118 @@ export function DeviceDetailPage() {
       });
     } finally {
       setBusyRuleId(null);
+    }
+  };
+
+  const startEditingDevice = () => {
+    if (!context) return;
+    setEditDraft({
+      deviceId: context.device.id,
+      name: context.device.name,
+      kind: context.device.kind,
+      location: context.device.location ?? "",
+      status: context.device.status,
+    });
+    setConfirmDelete(false);
+    setEditingDevice(true);
+  };
+
+  const updateEditDraft = (
+    patch: Partial<{
+      name: string;
+      kind: string;
+      location: string;
+      status: DeviceStatus;
+    }>,
+  ) => {
+    if (!context) return;
+    setEditDraft((prev) => {
+      const base =
+        prev && prev.deviceId === context.device.id
+          ? prev
+          : {
+              deviceId: context.device.id,
+              name: context.device.name,
+              kind: context.device.kind,
+              location: context.device.location ?? "",
+              status: context.device.status,
+            };
+      return { ...base, ...patch };
+    });
+  };
+
+  const handleSaveDeviceEdit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!workspaceId || !deviceId || !context) return;
+    const currentDraft =
+      editDraft && editDraft.deviceId === context.device.id
+        ? editDraft
+        : {
+            deviceId: context.device.id,
+            name: context.device.name,
+            kind: context.device.kind,
+            location: context.device.location ?? "",
+            status: context.device.status,
+          };
+    const trimmedName = currentDraft.name.trim();
+    const trimmedKind = currentDraft.kind.trim();
+    const trimmedLocation = currentDraft.location.trim();
+    if (!trimmedName || !trimmedKind) {
+      notify({
+        tone: "error",
+        title: "Invalid device details",
+        description: "Device name and kind are required.",
+      });
+      return;
+    }
+
+    setEditBusy(true);
+    try {
+      const updated = await pulseGridApi.updateDevice(workspaceId, deviceId, {
+        name: trimmedName,
+        kind: trimmedKind,
+        location: trimmedLocation || null,
+        status: currentDraft.status,
+      });
+      setContext((prev) => (prev ? { ...prev, device: updated } : prev));
+      setEditingDevice(false);
+      notify({
+        tone: "ok",
+        title: "Device updated",
+        description: `${updated.name} settings saved.`,
+      });
+    } catch (err) {
+      notify({
+        tone: "error",
+        title: "Failed to update device",
+        description:
+          err instanceof ApiError ? err.message : "Unexpected error.",
+      });
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const handleDeleteDevice = async () => {
+    if (!workspaceId || !deviceId || !context) return;
+    setDeleteBusy(true);
+    try {
+      const deletedName = context.device.name;
+      await pulseGridApi.deleteDevice(workspaceId, deviceId);
+      notify({
+        tone: "warn",
+        title: "Device deleted",
+        description: `${deletedName} and its credentials were removed.`,
+      });
+      navigate("/");
+    } catch (err) {
+      notify({
+        tone: "error",
+        title: "Failed to delete device",
+        description:
+          err instanceof ApiError ? err.message : "Unexpected error.",
+      });
+      setDeleteBusy(false);
     }
   };
 
@@ -597,7 +786,141 @@ export function DeviceDetailPage() {
                   </span>
                 </p>
               </div>
+
+              {canOperate ? (
+                <div className="hero-actions">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      editingDevice
+                        ? setEditingDevice(false)
+                        : startEditingDevice()
+                    }
+                  >
+                    {editingDevice ? "Cancel Edit" : "Edit Device"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    disabled={deleteBusy}
+                    onClick={() => {
+                      setEditingDevice(false);
+                      setConfirmDelete((prev) => !prev);
+                    }}
+                  >
+                    Delete Device
+                  </Button>
+                </div>
+              ) : null}
             </div>
+
+            {editingDevice ? (
+              <form
+                className="rule-create-form"
+                onSubmit={handleSaveDeviceEdit}
+                noValidate
+              >
+                <div className="device-form-grid">
+                  <Input
+                    label="Device Name"
+                    value={
+                      editDraft?.deviceId === device.id
+                        ? editDraft.name
+                        : device.name
+                    }
+                    onChange={(e) => updateEditDraft({ name: e.target.value })}
+                    required
+                  />
+                  <Input
+                    label="Hardware / Kind"
+                    value={
+                      editDraft?.deviceId === device.id
+                        ? editDraft.kind
+                        : device.kind
+                    }
+                    onChange={(e) => updateEditDraft({ kind: e.target.value })}
+                    required
+                  />
+                  <Input
+                    label="Location / Zone"
+                    placeholder="Unassigned"
+                    value={
+                      editDraft?.deviceId === device.id
+                        ? editDraft.location
+                        : (device.location ?? "")
+                    }
+                    onChange={(e) =>
+                      updateEditDraft({ location: e.target.value })
+                    }
+                  />
+                  <Select
+                    label="Status"
+                    value={
+                      editDraft?.deviceId === device.id
+                        ? editDraft.status
+                        : device.status
+                    }
+                    onChange={(e) =>
+                      updateEditDraft({
+                        status: e.target.value as DeviceStatus,
+                      })
+                    }
+                    options={DEVICE_STATUS_OPTIONS}
+                  />
+                </div>
+                <div className="device-form-footer">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    loading={editBusy}
+                  >
+                    {editBusy ? "Saving..." : "Save Device"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditingDevice(false)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+
+            {confirmDelete ? (
+              <Alert
+                tone="error"
+                title={`Delete ${device.name}?`}
+                description="This permanently removes the device, its API keys, telemetry history, and queued commands."
+                action={
+                  <div className="triage-buttons">
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      disabled={deleteBusy}
+                      onClick={() => void handleDeleteDevice()}
+                    >
+                      {deleteBusy ? "Deleting..." : "Confirm Delete"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={deleteBusy}
+                      onClick={() => setConfirmDelete(false)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                }
+              />
+            ) : null}
 
             {context.latestMetrics.length > 0 ? (
               <div className="workspace-stats">
@@ -914,10 +1237,7 @@ export function DeviceDetailPage() {
           </CardHeader>
           <CardContent>
             <pre className="code-block pg-mono">
-{`curl -X POST http://localhost:3001/api/v1/ingest/telemetry \\
-  -H "Authorization: Bearer pg_dev_<your-device-key>" \\
-  -H "Content-Type: application/json" \\
-  -d '{"readings":[{"metric":"temperature_c","value":68.4,"unit":"°C"}]}'`}
+              {buildIngestCurlSnippet(newlyCreatedKey?.plaintextKey)}
             </pre>
           </CardContent>
         </Card>

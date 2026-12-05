@@ -45,6 +45,26 @@ import {
   operatorSymbol,
   severityBadgeTone,
 } from "../lib/telemetry-utils.js";
+import {
+  parseEnumParam,
+  parseStringParam,
+  useUrlState,
+} from "../lib/url-state.js";
+
+const ALERT_TABS = ["incidents", "rules"] as const;
+const INCIDENT_STATUS_FILTERS = [
+  "ALL",
+  "ACTIVE",
+  "OPEN",
+  "ACKNOWLEDGED",
+  "RESOLVED",
+] as const;
+const INCIDENT_SEVERITY_FILTERS = [
+  "ALL",
+  "CRITICAL",
+  "WARNING",
+  "INFO",
+] as const;
 
 const OPERATOR_OPTIONS: Array<{ value: AlertOperator; label: string }> = [
   { value: "GT", label: "> Greater than" },
@@ -85,14 +105,45 @@ export function AlertsPage() {
   );
   const [error, setError] = useState<string | null>(null);
 
-  // Incident filters & triage state
-  const [statusFilter, setStatusFilter] = useState<"ALL" | IncidentFilterStatus>(
+  // URL-synced tab and incident filters
+  const { searchParams, updateParams } = useUrlState();
+  const activeTab = parseEnumParam(
+    searchParams.get("tab"),
+    ALERT_TABS,
+    "incidents",
+  );
+  const statusFilter = parseEnumParam(
+    searchParams.get("status"),
+    INCIDENT_STATUS_FILTERS,
     "ALL",
   );
-  const [severityFilter, setSeverityFilter] = useState<"ALL" | AlertSeverity>(
+  const severityFilter = parseEnumParam(
+    searchParams.get("severity"),
+    INCIDENT_SEVERITY_FILTERS,
     "ALL",
   );
-  const [deviceFilter, setDeviceFilter] = useState<string>("__all__");
+  const deviceFilter = parseStringParam(searchParams.get("device"), "__all__");
+
+  const setActiveTab = (next: string) => {
+    const valid = parseEnumParam(next, ALERT_TABS, "incidents");
+    updateParams(
+      { tab: valid === "incidents" ? null : valid },
+      { replace: false },
+    );
+  };
+  const setStatusFilter = (next: "ALL" | IncidentFilterStatus) => {
+    updateParams({ status: next === "ALL" ? null : next }, { replace: true });
+  };
+  const setSeverityFilter = (next: "ALL" | AlertSeverity) => {
+    updateParams({ severity: next === "ALL" ? null : next }, { replace: true });
+  };
+  const setDeviceFilter = (next: string) => {
+    updateParams(
+      { device: next === "__all__" ? null : next },
+      { replace: true },
+    );
+  };
+
   const [triageNote, setTriageNote] = useState<Record<string, string>>({});
   const [busyIncidentId, setBusyIncidentId] = useState<string | null>(null);
 
@@ -578,7 +629,7 @@ export function AlertsPage() {
         />
       ) : null}
 
-      <Tabs defaultValue="incidents">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList aria-label="Alerts and incidents sections">
           <TabsTrigger value="incidents">
             Incidents ({incidents.length})
@@ -643,6 +694,10 @@ export function AlertsPage() {
                           value: d.id,
                           label: d.name,
                         })),
+                        ...(deviceFilter !== "__all__" &&
+                        !devices.some((d) => d.id === deviceFilter)
+                          ? [{ value: deviceFilter, label: deviceFilter }]
+                          : []),
                       ]}
                     />
                   </div>

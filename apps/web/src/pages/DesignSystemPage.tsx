@@ -26,6 +26,9 @@ import {
   useToast,
 } from "@pulsegrid/design-system";
 import type { DeviceStatus } from "@pulsegrid/shared";
+import { parseEnumParam, useUrlState } from "../lib/url-state.js";
+
+const SHOWCASE_TABS = ["layers", "a11y", "mcp"] as const;
 
 interface SpecimenDevice {
   id: string;
@@ -92,6 +95,12 @@ const METRIC_OPTIONS = [
 export function DesignSystemPage() {
   const { preference, resolvedTheme } = useTheme();
   const { notify } = useToast();
+  const { searchParams, updateParams } = useUrlState();
+  const activeTab = parseEnumParam(
+    searchParams.get("tab"),
+    SHOWCASE_TABS,
+    "layers",
+  );
 
   const [computedTokens, setComputedTokens] = useState<Record<string, string>>(
     {},
@@ -562,7 +571,16 @@ export function DesignSystemPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue="layers">
+            <Tabs
+              value={activeTab}
+              onValueChange={(next) => {
+                const valid = parseEnumParam(next, SHOWCASE_TABS, "layers");
+                updateParams(
+                  { tab: valid === "layers" ? null : valid },
+                  { replace: false },
+                );
+              }}
+            >
               <TabsList aria-label="Design system architecture notes">
                 <TabsTrigger value="layers">3-Layer Tokens</TabsTrigger>
                 <TabsTrigger value="a11y">Accessibility</TabsTrigger>

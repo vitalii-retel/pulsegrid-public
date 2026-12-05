@@ -29,6 +29,19 @@ import {
   commandStatusTone,
   formatRelativeTime,
 } from "../lib/telemetry-utils.js";
+import {
+  parseEnumParam,
+  parseStringParam,
+  useUrlState,
+} from "../lib/url-state.js";
+
+const COMMAND_STATUS_FILTERS = [
+  "ALL",
+  "QUEUED",
+  "ACKED",
+  "EXECUTED",
+  "FAILED",
+] as const;
 
 function CommandPipeline({ status }: { status: CommandStatus }) {
   const isAckedOrLater =
@@ -78,10 +91,23 @@ export function CommandsPage() {
   );
   const [error, setError] = useState<string | null>(null);
 
-  const [statusFilter, setStatusFilter] = useState<"ALL" | CommandStatus>(
+  const { searchParams, updateParams } = useUrlState();
+  const statusFilter = parseEnumParam(
+    searchParams.get("status"),
+    COMMAND_STATUS_FILTERS,
     "ALL",
   );
-  const [deviceFilter, setDeviceFilter] = useState<string>("__all__");
+  const deviceFilter = parseStringParam(searchParams.get("device"), "__all__");
+
+  const setStatusFilter = (next: "ALL" | CommandStatus) => {
+    updateParams({ status: next === "ALL" ? null : next }, { replace: true });
+  };
+  const setDeviceFilter = (next: string) => {
+    updateParams(
+      { device: next === "__all__" ? null : next },
+      { replace: true },
+    );
+  };
 
   const [openAuditIds, setOpenAuditIds] = useState<Record<string, boolean>>({});
   const [auditEntries, setAuditEntries] = useState<
@@ -442,6 +468,10 @@ export function CommandsPage() {
                       value: d.id,
                       label: d.name,
                     })),
+                    ...(deviceFilter !== "__all__" &&
+                    !devices.some((d) => d.id === deviceFilter)
+                      ? [{ value: deviceFilter, label: deviceFilter }]
+                      : []),
                   ]}
                 />
               </div>

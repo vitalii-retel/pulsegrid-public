@@ -54,6 +54,14 @@ describe("Public /design-system showcase page", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Public Showcase")).toBeInTheDocument();
 
+    // Design System link lives in the footer rather than primary header nav
+    const primaryNav = screen.getByRole("navigation", { name: "Primary" });
+    expect(primaryNav).not.toHaveTextContent("Design System");
+    const footer = screen.getByRole("contentinfo");
+    const footerLink = screen.getByRole("link", { name: "Design System" });
+    expect(footer).toContainElement(footerLink);
+    expect(footerLink).toHaveAttribute("href", "/design-system");
+
     // Live theme switching updates root data-theme attribute
     const darkButtons = screen.getAllByRole("button", { name: "Dark" });
     await user.click(darkButtons[0]!);
