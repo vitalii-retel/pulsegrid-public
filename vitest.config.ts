@@ -5,31 +5,52 @@ import { fileURLToPath } from "node:url";
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
+const sharedAliases = {
+  "@pulsegrid/shared": path.resolve(currentDir, "packages/shared/src/index.ts"),
+  "@pulsegrid/design-system/styles.css": path.resolve(
+    currentDir,
+    "packages/design-system/styles/index.css",
+  ),
+  "@pulsegrid/design-system": path.resolve(
+    currentDir,
+    "packages/design-system/src/index.ts",
+  ),
+};
+
 export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      "@pulsegrid/shared": path.resolve(
-        currentDir,
-        "packages/shared/src/index.ts",
-      ),
-      "@pulsegrid/design-system/styles.css": path.resolve(
-        currentDir,
-        "packages/design-system/styles/index.css",
-      ),
-      "@pulsegrid/design-system": path.resolve(
-        currentDir,
-        "packages/design-system/src/index.ts",
-      ),
-    },
-  },
   test: {
-    globals: false,
-    environment: "jsdom",
-    setupFiles: ["./vitest.setup.ts"],
-    include: [
-      "packages/*/src/**/*.test.{ts,tsx}",
-      "apps/*/src/**/*.test.{ts,tsx}",
+    projects: [
+      {
+        plugins: [react()],
+        resolve: {
+          alias: sharedAliases,
+        },
+        test: {
+          name: "web",
+          globals: false,
+          environment: "jsdom",
+          setupFiles: ["./vitest.setup.ts"],
+          include: [
+            "packages/*/src/**/*.test.{ts,tsx}",
+            "apps/web/src/**/*.test.{ts,tsx}",
+          ],
+        },
+      },
+      {
+        resolve: {
+          alias: {
+            "@pulsegrid/shared": sharedAliases["@pulsegrid/shared"],
+          },
+        },
+        test: {
+          name: "api",
+          globals: false,
+          environment: "node",
+          hookTimeout: 30_000,
+          testTimeout: 30_000,
+          include: ["apps/api/src/**/*.test.ts"],
+        },
+      },
     ],
   },
 });

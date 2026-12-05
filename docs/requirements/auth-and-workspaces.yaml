@@ -12,7 +12,7 @@ requirements:
     title: Users authenticate via secure cookie sessions or enter an instant seeded demo workspace
     kind: security
     intent: Demonstrate production authentication hygiene while allowing portfolio visitors to explore live telemetry in one click.
-    status: draft
+    status: approved
     priority: critical
     rules:
       - id: secure-user-auth
@@ -42,7 +42,7 @@ requirements:
     title: Workspace isolation, RBAC enforcement, and hashed device API keys protect tenant data
     kind: security
     intent: Prevent cross-workspace data access and enforce least privilege across human users and connected hardware devices.
-    status: draft
+    status: approved
     priority: critical
     rules:
       - id: workspace-rbac-enforcement

@@ -1,0 +1,270 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WorkspaceRole {
+  OWNER
+  OPERATOR
+  VIEWER
+}
+
+enum DeviceStatus {
+  ONLINE
+  DEGRADED
+  OFFLINE
+  MAINTENANCE
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum AlertOperator {
+  GT
+  GTE
+  LT
+  LTE
+}
+
+enum IncidentStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+enum CommandStatus {
+  QUEUED
+  ACKED
+  EXECUTED
+  FAILED
+}
+
+enum AuditChannel {
+  web
+  mcp
+  device
+  system
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  isDemo    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships     Membership[]
+  devices         Device[]
+  deviceApiKeys   DeviceApiKey[]
+  telemetryPoints TelemetryPoint[]
+  alertRules      AlertRule[]
+  incidents       Incident[]
+  commands        DeviceCommand[]
+  auditLogs       AuditLog[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  isDemo       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships       Membership[]
+  sessions          Session[]
+  createdDeviceKeys DeviceApiKey[]  @relation("DeviceApiKeyCreator")
+  requestedCommands DeviceCommand[] @relation("DeviceCommandRequester")
+  auditLogs         AuditLog[]      @relation("AuditActorUser")
+}
+
+model Membership {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Session {
+  id                  String    @id @default(cuid())
+  userId              String
+  tokenFamilyId       String
+  refreshTokenHash    String    @unique
+  expiresAt           DateTime
+  rotatedAt           DateTime?
+  revokedAt           DateTime?
+  replacedBySessionId String?
+  userAgent           String?
+  ipAddress           String?
+  createdAt           DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenFamilyId])
+}
+
+model Device {
+  id           String       @id @default(cuid())
+  workspaceId  String
+  slug         String
+  name         String
+  kind         String
+  location     String?
+  status       DeviceStatus @default(OFFLINE)
+  lastSeenAt   DateTime?
+  metadataJson Json?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  apiKeys         DeviceApiKey[]
+  telemetryPoints TelemetryPoint[]
+  alertRules      AlertRule[]
+  incidents       Incident[]
+  commands        DeviceCommand[]
+  auditLogs       AuditLog[]       @relation("AuditActorDevice")
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, status])
+}
+
+model DeviceApiKey {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  deviceId        String
+  name            String
+  keyPrefix       String
+  keyHash         String    @unique
+  createdByUserId String?
+  lastUsedAt      DateTime?
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  device        Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  createdByUser User?     @relation("DeviceApiKeyCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, deviceId])
+}
+
+model TelemetryPoint {
+  id          String   @id @default(cuid())
+  workspaceId String
+  deviceId    String
+  metric      String
+  value       Float
+  unit        String?
+  recordedAt  DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  device    Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, metric, recordedAt])
+  @@index([workspaceId, recordedAt])
+}
+
+model AlertRule {
+  id          String        @id @default(cuid())
+  workspaceId String
+  deviceId    String?
+  name        String
+  metric      String
+  operator    AlertOperator
+  threshold   Float
+  severity    AlertSeverity @default(WARNING)
+  enabled     Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  device    Device?    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  incidents Incident[]
+
+  @@index([workspaceId, enabled])
+  @@index([deviceId, metric])
+}
+
+model Incident {
+  id             String         @id @default(cuid())
+  workspaceId    String
+  deviceId       String
+  alertRuleId    String?
+  status         IncidentStatus @default(OPEN)
+  severity       AlertSeverity
+  title          String
+  observedValue  Float
+  openedAt       DateTime       @default(now())
+  acknowledgedAt DateTime?
+  resolvedAt     DateTime?
+  updatedAt      DateTime       @updatedAt
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  device    Device     @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  alertRule AlertRule? @relation(fields: [alertRuleId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, status])
+  @@index([deviceId, alertRuleId, status])
+}
+
+model DeviceCommand {
+  id                String        @id @default(cuid())
+  workspaceId       String
+  deviceId          String
+  type              String
+  payloadJson       Json?
+  status            CommandStatus @default(QUEUED)
+  requestedByUserId String?
+  channel           AuditChannel  @default(web)
+  ackedAt           DateTime?
+  completedAt       DateTime?
+  resultJson        Json?
+  errorMessage      String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  device          Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  requestedByUser User?     @relation("DeviceCommandRequester", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([deviceId, status, createdAt])
+  @@index([workspaceId, createdAt])
+}
+
+model AuditLog {
+  id            String       @id @default(cuid())
+  workspaceId   String?
+  actorUserId   String?
+  actorDeviceId String?
+  channel       AuditChannel @default(web)
+  action        String
+  targetType    String
+  targetId      String
+  metadataJson  Json?
+  createdAt     DateTime     @default(now())
+
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actorUser   User?      @relation("AuditActorUser", fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorDevice Device?    @relation("AuditActorDevice", fields: [actorDeviceId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([actorUserId, createdAt])
+}

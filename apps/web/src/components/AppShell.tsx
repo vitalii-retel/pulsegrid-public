@@ -1,7 +1,22 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
-import { Badge, ThemeSwitch } from "@pulsegrid/design-system";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Badge, Button, ThemeSwitch, useToast } from "@pulsegrid/design-system";
+import { useAuth } from "../auth/AuthContext.js";
 
 export function AppShell() {
+  const navigate = useNavigate();
+  const { notify } = useToast();
+  const { status, user, activeWorkspace, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    notify({
+      tone: "info",
+      title: "Signed out",
+      description: "Session cookies cleared.",
+    });
+    navigate("/");
+  };
+
   return (
     <div className="app-shell">
       <a href="#main-content" className="pg-skip-link">
@@ -34,13 +49,39 @@ export function AppShell() {
               >
                 Design System
               </NavLink>
+              {status !== "authenticated" ? (
+                <NavLink
+                  to="/login"
+                  className={({ isActive }) =>
+                    `app-nav__link${isActive ? " app-nav__link--active" : ""}`
+                  }
+                >
+                  Sign In
+                </NavLink>
+              ) : null}
             </nav>
           </div>
 
           <div className="app-header__right">
-            <Badge tone="accent" size="sm">
-              Phase 1
-            </Badge>
+            {status === "authenticated" && user ? (
+              <div className="header-session">
+                {activeWorkspace ? (
+                  <Badge tone={activeWorkspace.isDemo ? "accent" : "neutral"} size="sm">
+                    {activeWorkspace.role}
+                  </Badge>
+                ) : null}
+                <span className="header-session__email pg-mono">
+                  {user.email}
+                </span>
+                <Button variant="ghost" size="sm" onClick={handleLogout}>
+                  Sign Out
+                </Button>
+              </div>
+            ) : (
+              <Badge tone="accent" size="sm">
+                Phase 2
+              </Badge>
+            )}
             <ThemeSwitch />
           </div>
         </div>

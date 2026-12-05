@@ -31,7 +31,7 @@ areas:
 
   - id: api-auth
     path: apps/api/
-    status: planned
+    status: active
     deployed: true
     requirements: docs/requirements/auth-and-workspaces.yaml
     what: Authentication, workspace multi-tenancy, RBAC permissions, demo workspace seeding, and hashed device API tokens.

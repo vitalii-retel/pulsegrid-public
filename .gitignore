@@ -18,6 +18,8 @@ build/
 *.db
 *.db-journal
 pgdata/
+.pglite/
+apps/api/src/generated/
 
 # Logs & caches
 logs/
