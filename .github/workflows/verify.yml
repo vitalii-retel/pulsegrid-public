@@ -15,6 +15,24 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: pulsegrid
+          POSTGRES_PASSWORD: pulsegrid
+          POSTGRES_DB: pulsegrid_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U pulsegrid -d pulsegrid_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://pulsegrid:pulsegrid@127.0.0.1:5432/pulsegrid_test?schema=public
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,6 +57,11 @@ jobs:
           elif [ -f "package.json" ]; then
             npm install
           fi
+
+      - name: Generate Prisma client and deploy PostgreSQL migrations
+        run: |
+          npm run db:generate
+          npm run db:migrate:deploy
 
       - name: Run repository verification
         run: ./scripts/verify.sh

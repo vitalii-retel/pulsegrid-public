@@ -13,13 +13,13 @@ Incremental vertical slices designed so every phase ends in a runnable, verified
 - Implement core accessible React UI primitives (Button, Badge, Card, Input, Select, StatusDot, Sparkline, Tabs, ThemeSwitch, Toast).
 - Ship the public `/design-system` showcase route in `apps/web` with live theme switcher, token swatches, and interactive component gallery.
 
-## Phase 2 — NestJS + Prisma Core, Auth & Seeded Demo Mode *(Next)*
+## Phase 2 — NestJS + Prisma Core, Auth & Seeded Demo Mode *(Completed)*
 - Define initial Prisma schema (`Workspace`, `User`, `Membership`, `Session`, `Device`, `DeviceApiKey`, `TelemetryPoint`, `AlertRule`, `Incident`, `DeviceCommand`, `AuditLog`) with PostgreSQL migrations.
 - Implement HttpOnly cookie authentication (access/refresh rotation), workspace RBAC (`OWNER`, `OPERATOR`, `VIEWER`), and one-click seeded Demo Workspace login.
 - Add scoped, hashed device API key creation & revocation (`pg_dev_*`).
 - Unit + integration tests mapped to `auth-and-workspaces.verification.yaml`.
 
-## Phase 3 — Fleet, HTTPS Telemetry Ingestion, Simulator & Live Dashboard
+## Phase 3 — Fleet, HTTPS Telemetry Ingestion, Simulator & Live Dashboard *(Next)*
 - Implement protocol-agnostic `TelemetryIngestionService` + `POST /api/v1/ingest/telemetry` authenticated by device API keys.
 - Build server-side **Telemetry Simulator** (start/stop, scenario triggers like thermal spike or signal drop) so visitors immediately experience live data.
 - Implement SSE live stream (`/api/v1/stream`) and React Fleet Overview + Device Detail pages with zoomable time-range charts.

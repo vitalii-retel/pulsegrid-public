@@ -1,18 +1,32 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import { ThemeProvider, ToastProvider } from "@pulsegrid/design-system";
+import { AuthProvider } from "./auth/AuthContext.js";
 import { AppShell } from "./components/AppShell.js";
-import { OverviewPage } from "./pages/OverviewPage.js";
 import { DesignSystemPage } from "./pages/DesignSystemPage.js";
+import { LoginPage } from "./pages/LoginPage.js";
+import { OverviewPage } from "./pages/OverviewPage.js";
 
 export function AppRoutes() {
+  const location = useLocation();
+  const isPublicShowcaseOnly = location.pathname === "/design-system";
+
   return (
-    <Routes>
-      <Route element={<AppShell />}>
-        <Route path="/" element={<OverviewPage />} />
-        <Route path="/design-system" element={<DesignSystemPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
+    <AuthProvider skipInitialFetch={isPublicShowcaseOnly}>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="/" element={<OverviewPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/design-system" element={<DesignSystemPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </AuthProvider>
   );
 }
 

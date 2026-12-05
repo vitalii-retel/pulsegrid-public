@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./schema/verification.schema.json
+schemaVersion: 1
+area: api-auth
+verifications:
+  - testId: TEST-auth-sessions-and-demo
+    runner: vitest
+    tier: integration
+    ref: "apps/api/src/auth/auth-and-workspaces.integration.test.ts :: TEST-auth-sessions-and-demo: registers, logs in with generic errors, rotates refresh cookies with reuse detection, signs out, and launches one-click seeded demo workspace"
+    notes: Verifies registration, scrypt password hashing, HttpOnly/SameSite access and refresh cookies, generic login errors without account enumeration, refresh token rotation with family reuse revocation, sign-out revocation, and idempotent one-click seeded Demo Workspace launch.
+
+  - testId: TEST-auth-rbac-and-device-keys
+    runner: vitest
+    tier: integration
+    ref: "apps/api/src/auth/auth-and-workspaces.integration.test.ts :: TEST-auth-rbac-and-device-keys: enforces OWNER/OPERATOR/VIEWER workspace RBAC, blocks cross-workspace access, and hashes/revokes pg_dev_ device API keys"
+    notes: Verifies OWNER/OPERATOR/VIEWER permission matrix, last-owner protection, cross-workspace resource ID rejection, one-time plaintext pg_dev_ key issuance, SHA-256 hash-only persistence, immediate revocation enforcement on Bearer auth, and audit logging.

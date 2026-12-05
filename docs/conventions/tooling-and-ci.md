@@ -7,7 +7,8 @@
   - Check `peerDependencies` when upgrading major toolchains. Only hold a package below latest when there is a concrete compatibility or peer-dependency constraint, and record the reason briefly below.
   - **Current pinned exceptions:**
     - `typescript` (`^6.0.3` instead of `7.x`): `typescript-eslint@8.x` currently declares peer dependency `typescript >=4.8.4 <6.1.0`. Upgrade to TypeScript 7 once `typescript-eslint` supports it.
-- **Database:** PostgreSQL 16+ managed via **Prisma** migrations (`prisma migrate deploy` in production, `prisma migrate dev` locally).
+    - `prisma` (`^7.10.1` instead of `8.0.0-rc.x`): npm `prisma@latest` currently resolves to pre-release `8.0.0-rc.40`, while stable `7.10.1` matches `@prisma/client@7.10.1` and `@prisma/adapter-pg@7.10.1`. Upgrade to Prisma 8 once stable `8.x` is released across all Prisma packages.
+- **Database:** PostgreSQL 16+ managed via **Prisma 7** migrations (`prisma migrate deploy` in production/CI). In local development and unit/integration tests without a local PostgreSQL server, omitting `DATABASE_URL` automatically starts an in-process **PGlite** PostgreSQL instance applying the exact same SQL migrations; setting `DATABASE_URL` connects directly to PostgreSQL 16 (e.g., on Proxmox or CI).
 - **Python (verification tooling):** Python 3.12+ with `pyyaml` and `jsonschema` for `scripts/check_requirements.py`.
 
 ## 2. CI Workflows (`.github/workflows/`)

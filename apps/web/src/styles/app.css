@@ -476,3 +476,127 @@
   border-radius: var(--pg-radius-lg);
   padding: var(--pg-space-5);
 }
+
+/* ---------- Auth, Workspace Overview & Device Keys ---------- */
+
+.header-session {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pg-space-2);
+  flex-wrap: wrap;
+}
+
+.header-session__email {
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-secondary);
+}
+
+.auth-layout {
+  max-width: 34rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-5);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-4);
+  margin-top: var(--pg-space-4);
+}
+
+.auth-alert {
+  margin-top: var(--pg-space-4);
+  margin-bottom: var(--pg-space-4);
+}
+
+.workspace-switcher {
+  min-width: 16rem;
+}
+
+.workspace-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--pg-space-4);
+}
+
+.stat-label {
+  font-size: var(--pg-raw-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pg-text-muted);
+}
+
+.stat-value {
+  font-size: var(--pg-raw-text-2xl);
+  font-weight: 700;
+  color: var(--pg-text-primary);
+  margin-top: var(--pg-space-1);
+}
+
+.stat-sub {
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-secondary);
+  margin-top: var(--pg-space-1);
+}
+
+.key-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--pg-space-4);
+  align-items: end;
+}
+
+.key-create-form {
+  display: flex;
+  gap: var(--pg-space-3);
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.key-create-form > :first-child {
+  flex: 1 1 12rem;
+}
+
+.secret-banner {
+  margin-top: var(--pg-space-4);
+  word-break: break-all;
+}
+
+.key-list {
+  margin-top: var(--pg-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-3);
+}
+
+.key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pg-space-3);
+  flex-wrap: wrap;
+  padding: var(--pg-space-3) var(--pg-space-4);
+  border: 1px solid var(--pg-border-subtle);
+  border-radius: var(--pg-radius-md);
+  background-color: var(--pg-bg-subtle);
+}
+
+.key-row__title {
+  font-weight: 600;
+  color: var(--pg-text-primary);
+}
+
+.key-row__meta {
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-muted);
+  margin-top: 0.125rem;
+}
+
+.key-row__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--pg-space-2);
+}
