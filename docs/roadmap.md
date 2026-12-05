@@ -24,12 +24,12 @@ Incremental vertical slices designed so every phase ends in a runnable, verified
 - Build server-side **Telemetry Simulator** (start/stop, scenario triggers like thermal spike or signal drop) so visitors immediately experience live data.
 - Implement SSE live stream (`/api/v1/stream`) and React Fleet Overview + Device Detail pages with zoomable time-range charts.
 
-## Phase 4 — Alert Rules, Incidents & Remote Command Queue *(Next)*
+## Phase 4 — Alert Rules, Incidents & Remote Command Queue *(Completed)*
 - Threshold alert rule CRUD & automatic evaluation on incoming telemetry.
 - Incident lifecycle (`OPEN → ACKNOWLEDGED → RESOLVED`) with immutable audit trail.
 - Remote Command Queue state machine (`QUEUED → ACKED → EXECUTED / FAILED`) with piggybacked delivery on telemetry POST responses and dedicated poll/ack endpoints.
 
-## Phase 5 — Remote MCP Server & Interactive MCP App Widgets
+## Phase 5 — Remote MCP Server & Interactive MCP App Widgets *(Next)*
 - Expose a remote Streamable HTTP MCP endpoint (`/mcp`) in NestJS backed by the exact same domain services, RBAC, and audit logs.
 - Full headless MCP tool & resource parity (fleet summary, telemetry query, alert rule management, incident ack/resolve, command dispatch).
 - Build `apps/mcp-ui` interactive MCP App widgets (Device Telemetry & Action Card, Fleet Status Card) using `packages/design-system`, automatically inheriting light/dark host themes.

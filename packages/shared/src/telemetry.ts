@@ -8,7 +8,11 @@ import {
   TelemetryReadingSchema,
   type TelemetryReading,
 } from "./domain.js";
-import { AlertOperatorSchema, DeviceDetailSchema } from "./auth.js";
+import {
+  AlertOperatorSchema,
+  AuditChannelSchema,
+  DeviceDetailSchema,
+} from "./auth.js";
 
 export const TelemetryWindowSchema = z.enum(["15m", "1h", "6h", "24h", "7d"]);
 export type TelemetryWindow = z.infer<typeof TelemetryWindowSchema>;
@@ -66,6 +70,14 @@ export const PendingDeviceCommandSchema = z.object({
   payload: z.record(z.string(), z.unknown()).nullable(),
   status: CommandStatusSchema,
   createdAt: z.iso.datetime(),
+  deviceSlug: z.string().min(1).optional(),
+  deviceName: z.string().min(1).optional(),
+  channel: AuditChannelSchema.optional(),
+  ackedAt: z.iso.datetime().nullable().optional(),
+  completedAt: z.iso.datetime().nullable().optional(),
+  result: z.record(z.string(), z.unknown()).nullable().optional(),
+  errorMessage: z.string().nullable().optional(),
+  updatedAt: z.iso.datetime().optional(),
 });
 export type PendingDeviceCommand = z.infer<typeof PendingDeviceCommandSchema>;
 
@@ -90,12 +102,16 @@ export const AlertRuleSummarySchema = z.object({
   id: z.string().min(1),
   workspaceId: z.string().min(1),
   deviceId: z.string().nullable(),
+  deviceSlug: z.string().min(1).nullable().optional(),
+  deviceName: z.string().min(1).nullable().optional(),
   name: z.string().min(1),
   metric: z.string().min(1),
   operator: AlertOperatorSchema,
   threshold: z.number(),
   severity: AlertSeveritySchema,
   enabled: z.boolean(),
+  createdAt: z.iso.datetime().optional(),
+  updatedAt: z.iso.datetime().optional(),
 });
 export type AlertRuleSummary = z.infer<typeof AlertRuleSummarySchema>;
 
@@ -275,6 +291,13 @@ export const WorkspaceStreamEventSchema = z.discriminatedUnion("type", [
     workspaceId: z.string().min(1),
     deviceId: z.string().min(1),
     command: PendingDeviceCommandSchema,
+  }),
+  z.object({
+    type: z.literal("alert_rule.updated"),
+    workspaceId: z.string().min(1),
+    action: z.enum(["created", "updated", "deleted"]),
+    ruleId: z.string().min(1),
+    rule: AlertRuleSummarySchema.nullable(),
   }),
   z.object({
     type: z.literal("simulator.updated"),

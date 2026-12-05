@@ -342,12 +342,16 @@ export class TelemetryQueryService {
       id: r.id,
       workspaceId: r.workspaceId,
       deviceId: r.deviceId,
+      deviceSlug: r.deviceId ? device.slug : null,
+      deviceName: r.deviceId ? device.name : null,
       name: r.name,
       metric: r.metric,
       operator: r.operator,
       threshold: r.threshold,
       severity: r.severity,
       enabled: r.enabled,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
     }));
 
     const incidentSummaries: IncidentSummary[] = incidents.map((inc) => ({
@@ -385,38 +389,5 @@ export class TelemetryQueryService {
       incidents: incidentSummaries,
       latestMetrics: Array.from(latestByMetric.values()),
     };
-  }
-
-  async listWorkspaceIncidents(
-    workspaceId: string,
-  ): Promise<IncidentSummary[]> {
-    const incidents = await this.prisma.client.incident.findMany({
-      where: { workspaceId },
-      include: {
-        device: {
-          select: { slug: true, name: true },
-        },
-      },
-      orderBy: { openedAt: "desc" },
-      take: 30,
-    });
-
-    return incidents.map((inc) => ({
-      id: inc.id,
-      workspaceId: inc.workspaceId,
-      deviceId: inc.deviceId,
-      deviceSlug: inc.device.slug,
-      deviceName: inc.device.name,
-      alertRuleId: inc.alertRuleId,
-      status: inc.status,
-      severity: inc.severity,
-      title: inc.title,
-      observedValue: inc.observedValue,
-      openedAt: inc.openedAt.toISOString(),
-      acknowledgedAt: inc.acknowledgedAt
-        ? inc.acknowledgedAt.toISOString()
-        : null,
-      resolvedAt: inc.resolvedAt ? inc.resolvedAt.toISOString() : null,
-    }));
   }
 }

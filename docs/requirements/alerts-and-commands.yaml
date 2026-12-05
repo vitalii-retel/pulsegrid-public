@@ -12,7 +12,7 @@ requirements:
     title: Threshold alert rules automatically open incidents and track acknowledgement and resolution with audit logs
     kind: domain
     intent: Detect hardware anomalies automatically and provide an auditable incident triage workflow.
-    status: draft
+    status: approved
     priority: high
     rules:
       - id: threshold-evaluation-and-dedup
@@ -43,7 +43,7 @@ requirements:
     title: Remote device commands follow a validated state machine from dispatch to execution
     kind: domain
     intent: Provide reliable, auditable remote control of connected devices (e.g., REBOOT, SET_INTERVAL).
-    status: draft
+    status: approved
     priority: high
     rules:
       - id: command-state-transitions

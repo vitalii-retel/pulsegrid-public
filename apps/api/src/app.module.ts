@@ -1,6 +1,8 @@
 import { Global, Module, type DynamicModule } from "@nestjs/common";
+import { AlertsModule } from "./alerts/alerts.module.js";
 import { AuditModule } from "./audit/audit.module.js";
 import { AuthModule } from "./auth/auth.module.js";
+import { CommandsModule } from "./commands/commands.module.js";
 import {
   APP_CONFIG_TOKEN,
   loadAppConfig,
@@ -42,6 +44,8 @@ export class AppModule {
         AuthModule,
         WorkspacesModule,
         DevicesModule,
+        AlertsModule,
+        CommandsModule,
         TelemetryModule,
         SimulatorModule,
       ],

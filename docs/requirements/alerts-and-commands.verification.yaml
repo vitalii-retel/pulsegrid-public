@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./schema/verification.schema.json
+schemaVersion: 1
+area: api-alerts-commands
+verifications:
+  - testId: TEST-alerts-and-incidents
+    runner: vitest
+    tier: integration
+    ref: "apps/api/src/alerts/alerts-and-commands.integration.test.ts :: TEST-alerts-and-incidents: manages threshold alert rules with RBAC and isolation, deduplicates breaching telemetry into incidents, and enforces audited OPEN -> ACKNOWLEDGED -> RESOLVED transitions"
+    notes: Verifies alert rule CRUD with VIEWER/OPERATOR/OWNER RBAC and cross-workspace isolation, automatic threshold evaluation and deduplication on consecutive breaching readings, disabled rule handling, OPEN -> ACKNOWLEDGED -> RESOLVED state-machine enforcement (rejecting backward/duplicate transitions with 409), device DEGRADED -> ONLINE status recovery, immutable audit log recording actor/channel/previous/next state, and live SSE broadcasts.
+
+  - testId: TEST-remote-command-queue
+    runner: vitest
+    tier: integration
+    ref: "apps/api/src/alerts/alerts-and-commands.integration.test.ts :: TEST-remote-command-queue: enforces validated QUEUED -> ACKED -> EXECUTED/FAILED state machine with piggybacked delivery, device poll/ack/complete endpoints, RBAC, and audit logs"
+    notes: Verifies validated command enqueueing with RBAC and payload validation, piggybacked delivery on POST /api/v1/ingest/telemetry, dedicated device poll/ack/complete endpoints authenticated by DeviceApiKeyGuard, cross-device command isolation, QUEUED -> ACKED -> EXECUTED/FAILED state machine rejecting backward or terminal-state transitions (409), immutable audit logging, and live SSE command.updated events.

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { AuditChannel } from "@pulsegrid/shared";
+import type { AuditChannel, AuditLogEntry } from "@pulsegrid/shared";
 import type { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
@@ -12,6 +12,13 @@ export interface AuditRecordInput {
   targetType: string;
   targetId: string;
   metadata?: Prisma.InputJsonValue;
+}
+
+function toJsonRecord(value: unknown): Record<string, unknown> | null {
+  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return null;
 }
 
 @Injectable()
@@ -33,5 +40,46 @@ export class AuditService {
         metadataJson: input.metadata,
       },
     });
+  }
+
+  async listForTarget(
+    workspaceId: string,
+    targetType: string,
+    targetId: string,
+    limit = 50,
+  ): Promise<AuditLogEntry[]> {
+    const rows = await this.prisma.client.auditLog.findMany({
+      where: {
+        workspaceId,
+        targetType,
+        targetId,
+      },
+      include: {
+        actorUser: {
+          select: { name: true, email: true },
+        },
+        actorDevice: {
+          select: { slug: true },
+        },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit,
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      workspaceId: row.workspaceId,
+      actorUserId: row.actorUserId,
+      actorName: row.actorUser?.name ?? null,
+      actorEmail: row.actorUser?.email ?? null,
+      actorDeviceId: row.actorDeviceId,
+      actorDeviceSlug: row.actorDevice?.slug ?? null,
+      channel: row.channel,
+      action: row.action,
+      targetType: row.targetType,
+      targetId: row.targetId,
+      metadata: toJsonRecord(row.metadataJson),
+      createdAt: row.createdAt.toISOString(),
+    }));
   }
 }

@@ -38,7 +38,7 @@ areas:
 
   - id: api-alerts-commands
     path: apps/api/
-    status: planned
+    status: active
     deployed: true
     requirements: docs/requirements/alerts-and-commands.yaml
     what: Threshold alert rule evaluation, incident lifecycle with audit logs, and device remote command queue state machine.
