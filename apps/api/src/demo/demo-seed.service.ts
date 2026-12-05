@@ -307,28 +307,83 @@ export class DemoSeedService {
     });
 
     if (existingIncidentCount === 0) {
-      await db.incident.createMany({
+      const labDeviceId = deviceIdsBySlug.get("esp32-lab-02")!;
+      const rackDeviceId = deviceIdsBySlug.get("esp32-rack-env")!;
+
+      const openIncident = await db.incident.create({
+        data: {
+          workspaceId: workspace.id,
+          deviceId: labDeviceId,
+          alertRuleId: thermalRuleId,
+          status: "OPEN",
+          severity: "CRITICAL",
+          title: "esp32-lab-02 temperature_c exceeded 75°C",
+          observedValue: 77.4,
+          openedAt: new Date(now - 20 * 60 * 1000),
+        },
+      });
+
+      const ackedIncident = await db.incident.create({
+        data: {
+          workspaceId: workspace.id,
+          deviceId: rackDeviceId,
+          alertRuleId: intakeRuleId,
+          status: "ACKNOWLEDGED",
+          severity: "WARNING",
+          title: "esp32-rack-env intake_temp_c exceeded 35°C",
+          observedValue: 35.8,
+          openedAt: new Date(now - 50 * 60 * 1000),
+          acknowledgedAt: new Date(now - 35 * 60 * 1000),
+        },
+      });
+
+      await db.auditLog.createMany({
         data: [
           {
             workspaceId: workspace.id,
-            deviceId: deviceIdsBySlug.get("esp32-lab-02")!,
-            alertRuleId: thermalRuleId,
-            status: "OPEN",
-            severity: "CRITICAL",
-            title: "esp32-lab-02 temperature_c exceeded 75°C",
-            observedValue: 77.4,
-            openedAt: new Date(now - 20 * 60 * 1000),
+            actorDeviceId: labDeviceId,
+            channel: "system",
+            action: "incident.opened",
+            targetType: "incident",
+            targetId: openIncident.id,
+            metadataJson: {
+              previousStatus: null,
+              nextStatus: "OPEN",
+              metric: "temperature_c",
+              threshold: 75,
+              observedValue: 77.4,
+            },
+            createdAt: new Date(now - 20 * 60 * 1000),
           },
           {
             workspaceId: workspace.id,
-            deviceId: deviceIdsBySlug.get("esp32-rack-env")!,
-            alertRuleId: intakeRuleId,
-            status: "ACKNOWLEDGED",
-            severity: "WARNING",
-            title: "esp32-rack-env intake_temp_c exceeded 35°C",
-            observedValue: 35.8,
-            openedAt: new Date(now - 50 * 60 * 1000),
-            acknowledgedAt: new Date(now - 35 * 60 * 1000),
+            actorDeviceId: rackDeviceId,
+            channel: "system",
+            action: "incident.opened",
+            targetType: "incident",
+            targetId: ackedIncident.id,
+            metadataJson: {
+              previousStatus: null,
+              nextStatus: "OPEN",
+              metric: "intake_temp_c",
+              threshold: 35,
+              observedValue: 35.8,
+            },
+            createdAt: new Date(now - 50 * 60 * 1000),
+          },
+          {
+            workspaceId: workspace.id,
+            actorUserId: user.id,
+            channel: "web",
+            action: "incident.acknowledged",
+            targetType: "incident",
+            targetId: ackedIncident.id,
+            metadataJson: {
+              previousStatus: "OPEN",
+              nextStatus: "ACKNOWLEDGED",
+              note: "Checking rack intake filter airflow",
+            },
+            createdAt: new Date(now - 35 * 60 * 1000),
           },
         ],
       });
@@ -339,10 +394,11 @@ export class DemoSeedService {
     });
 
     if (existingCommandCount === 0) {
-      await db.deviceCommand.create({
+      const labDeviceId = deviceIdsBySlug.get("esp32-lab-02")!;
+      const seededCmd = await db.deviceCommand.create({
         data: {
           workspaceId: workspace.id,
-          deviceId: deviceIdsBySlug.get("esp32-lab-02")!,
+          deviceId: labDeviceId,
           type: "SET_INTERVAL",
           payloadJson: { intervalSeconds: 10 },
           status: "EXECUTED",
@@ -350,8 +406,56 @@ export class DemoSeedService {
           channel: "system",
           ackedAt: new Date(now - 15 * 60 * 1000),
           completedAt: new Date(now - 14 * 60 * 1000),
-          resultJson: { ok: true },
+          resultJson: { ok: true, appliedIntervalSeconds: 10 },
         },
+      });
+
+      await db.auditLog.createMany({
+        data: [
+          {
+            workspaceId: workspace.id,
+            actorUserId: user.id,
+            channel: "system",
+            action: "command.queued",
+            targetType: "command",
+            targetId: seededCmd.id,
+            metadataJson: {
+              deviceId: labDeviceId,
+              type: "SET_INTERVAL",
+              payload: { intervalSeconds: 10 },
+              previousStatus: null,
+              nextStatus: "QUEUED",
+            },
+            createdAt: new Date(now - 16 * 60 * 1000),
+          },
+          {
+            workspaceId: workspace.id,
+            actorDeviceId: labDeviceId,
+            channel: "device",
+            action: "command.acked",
+            targetType: "command",
+            targetId: seededCmd.id,
+            metadataJson: {
+              previousStatus: "QUEUED",
+              nextStatus: "ACKED",
+            },
+            createdAt: new Date(now - 15 * 60 * 1000),
+          },
+          {
+            workspaceId: workspace.id,
+            actorDeviceId: labDeviceId,
+            channel: "device",
+            action: "command.executed",
+            targetType: "command",
+            targetId: seededCmd.id,
+            metadataJson: {
+              previousStatus: "ACKED",
+              nextStatus: "EXECUTED",
+              result: { ok: true, appliedIntervalSeconds: 10 },
+            },
+            createdAt: new Date(now - 14 * 60 * 1000),
+          },
+        ],
       });
     }
 

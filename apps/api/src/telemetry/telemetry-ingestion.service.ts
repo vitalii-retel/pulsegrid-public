@@ -1,19 +1,14 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type {
-  AlertOperator,
   DeviceStatus,
-  IncidentSummary,
   PendingDeviceCommand,
   TelemetryIngestResponse,
   TelemetryPointDto,
   TelemetryReading,
   TelemetrySource,
 } from "@pulsegrid/shared";
-import type {
-  Device,
-  DeviceCommand,
-  Incident,
-} from "../generated/prisma/client.js";
+import { AlertsService } from "../alerts/alerts.service.js";
+import type { DeviceCommand } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { WorkspaceEventBus } from "../stream/workspace-event-bus.service.js";
 
@@ -22,36 +17,6 @@ export interface IngestTelemetryInput {
   workspaceId?: string;
   readings: readonly TelemetryReading[];
   source: TelemetrySource;
-}
-
-function matchesRuleOperator(
-  value: number,
-  operator: AlertOperator,
-  threshold: number,
-): boolean {
-  switch (operator) {
-    case "GT":
-      return value > threshold;
-    case "GTE":
-      return value >= threshold;
-    case "LT":
-      return value < threshold;
-    case "LTE":
-      return value <= threshold;
-  }
-}
-
-function operatorSymbol(operator: AlertOperator): string {
-  switch (operator) {
-    case "GT":
-      return ">";
-    case "GTE":
-      return "≥";
-    case "LT":
-      return "<";
-    case "LTE":
-      return "≤";
-  }
 }
 
 function toJsonRecord(value: unknown): Record<string, unknown> | null {
@@ -71,34 +36,12 @@ function toPendingCommand(cmd: DeviceCommand): PendingDeviceCommand {
   };
 }
 
-function toIncidentSummary(
-  incident: Incident,
-  device: Pick<Device, "slug" | "name">,
-): IncidentSummary {
-  return {
-    id: incident.id,
-    workspaceId: incident.workspaceId,
-    deviceId: incident.deviceId,
-    deviceSlug: device.slug,
-    deviceName: device.name,
-    alertRuleId: incident.alertRuleId,
-    status: incident.status,
-    severity: incident.severity,
-    title: incident.title,
-    observedValue: incident.observedValue,
-    openedAt: incident.openedAt.toISOString(),
-    acknowledgedAt: incident.acknowledgedAt
-      ? incident.acknowledgedAt.toISOString()
-      : null,
-    resolvedAt: incident.resolvedAt ? incident.resolvedAt.toISOString() : null,
-  };
-}
-
 @Injectable()
 export class TelemetryIngestionService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(WorkspaceEventBus) private readonly eventBus: WorkspaceEventBus,
+    @Inject(AlertsService) private readonly alertsService: AlertsService,
   ) {}
 
   async ingest(input: IngestTelemetryInput): Promise<TelemetryIngestResponse> {
@@ -130,83 +73,8 @@ export class TelemetryIngestionService {
       data: normalizedPoints,
     });
 
-    // Evaluate enabled alert rules for this device (device-scoped or workspace-wide)
-    const uniqueMetrics = Array.from(
-      new Set(normalizedPoints.map((p) => p.metric)),
-    );
-    const rules = await db.alertRule.findMany({
-      where: {
-        workspaceId: device.workspaceId,
-        enabled: true,
-        metric: { in: uniqueMetrics },
-        OR: [{ deviceId: device.id }, { deviceId: null }],
-      },
-    });
-
-    const triggeredIncidents: IncidentSummary[] = [];
-    const incidentEvents: Array<{
-      action: "opened" | "updated";
-      incident: IncidentSummary;
-    }> = [];
-
-    for (const rule of rules) {
-      // Find the latest breaching reading for this rule in the batch
-      let breachingPoint: (typeof normalizedPoints)[number] | null = null;
-      for (const pt of normalizedPoints) {
-        if (
-          pt.metric === rule.metric &&
-          matchesRuleOperator(pt.value, rule.operator, rule.threshold)
-        ) {
-          if (
-            !breachingPoint ||
-            pt.recordedAt.getTime() >= breachingPoint.recordedAt.getTime()
-          ) {
-            breachingPoint = pt;
-          }
-        }
-      }
-
-      if (!breachingPoint) {
-        continue;
-      }
-
-      const existingIncident = await db.incident.findFirst({
-        where: {
-          workspaceId: device.workspaceId,
-          deviceId: device.id,
-          alertRuleId: rule.id,
-          status: { in: ["OPEN", "ACKNOWLEDGED"] },
-        },
-        orderBy: { openedAt: "desc" },
-      });
-
-      if (existingIncident) {
-        const updated = await db.incident.update({
-          where: { id: existingIncident.id },
-          data: { observedValue: breachingPoint.value },
-        });
-        const summary = toIncidentSummary(updated, device);
-        triggeredIncidents.push(summary);
-        incidentEvents.push({ action: "updated", incident: summary });
-      } else {
-        const unitSuffix = breachingPoint.unit ?? "";
-        const created = await db.incident.create({
-          data: {
-            workspaceId: device.workspaceId,
-            deviceId: device.id,
-            alertRuleId: rule.id,
-            status: "OPEN",
-            severity: rule.severity,
-            title: `${device.name} ${rule.metric} breached ${operatorSymbol(rule.operator)} ${rule.threshold}${unitSuffix}`,
-            observedValue: breachingPoint.value,
-            openedAt: breachingPoint.recordedAt,
-          },
-        });
-        const summary = toIncidentSummary(created, device);
-        triggeredIncidents.push(summary);
-        incidentEvents.push({ action: "opened", incident: summary });
-      }
-    }
+    const { triggeredIncidents, incidentEvents } =
+      await this.alertsService.evaluateTelemetryBatch(device, normalizedPoints);
 
     const activeIncidentCount = await db.incident.count({
       where: {

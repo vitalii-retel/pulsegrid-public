@@ -16,18 +16,19 @@ import {
   StatusDot,
   useToast,
 } from "@pulsegrid/design-system";
-import type {
-  DeviceApiKeyCreated,
-  DeviceApiKeyMetadata,
-  DeviceDetail,
-  DeviceStatus,
-  IncidentSummary,
-  SimulatorStatus,
-  TelemetryQueryResponse,
-  TelemetryWindow,
-  WorkspaceOverview,
-  WorkspaceStreamEvent,
-  WorkspaceSummary,
+import {
+  hasMinimumWorkspaceRole,
+  type DeviceApiKeyCreated,
+  type DeviceApiKeyMetadata,
+  type DeviceDetail,
+  type DeviceStatus,
+  type IncidentSummary,
+  type SimulatorStatus,
+  type TelemetryQueryResponse,
+  type TelemetryWindow,
+  type WorkspaceOverview,
+  type WorkspaceStreamEvent,
+  type WorkspaceSummary,
 } from "@pulsegrid/shared";
 import { useAuth } from "../auth/AuthContext.js";
 import { SecretKeyBanner } from "../components/SecretKeyBanner.js";
@@ -304,9 +305,12 @@ function AuthenticatedWorkspaceView({
   workspaces: WorkspaceSummary[];
   onSelectWorkspace: (workspaceId: string) => void;
 }) {
+  const { notify } = useToast();
+  const canOperate = hasMinimumWorkspaceRole(activeWorkspace.role, "OPERATOR");
   const [overview, setOverview] = useState<WorkspaceOverview | null>(null);
   const [devices, setDevices] = useState<DeviceDetail[]>([]);
   const [incidents, setIncidents] = useState<IncidentSummary[]>([]);
+  const [busyIncidentId, setBusyIncidentId] = useState<string | null>(null);
   const [simulator, setSimulator] = useState<SimulatorStatus | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetryQueryResponse | null>(
     null,
@@ -464,6 +468,27 @@ function AuthenticatedWorkspaceView({
         return;
       }
 
+      if (event.type === "alert_rule.updated") {
+        setOverview((ov) => {
+          if (!ov) return ov;
+          const delta =
+            event.action === "created"
+              ? 1
+              : event.action === "deleted"
+                ? -1
+                : 0;
+          if (delta === 0) return ov;
+          return {
+            ...ov,
+            counts: {
+              ...ov.counts,
+              alertRules: Math.max(0, ov.counts.alertRules + delta),
+            },
+          };
+        });
+        return;
+      }
+
       if (event.type === "device.updated") {
         setDevices((prev) => {
           const next = prev.map((d) =>
@@ -535,6 +560,62 @@ function AuthenticatedWorkspaceView({
       ),
     [incidents],
   );
+
+  const handleQuickIncidentAction = async (
+    incident: IncidentSummary,
+    action: "acknowledge" | "resolve",
+  ) => {
+    setBusyIncidentId(incident.id);
+    try {
+      const updated =
+        action === "acknowledge"
+          ? await pulseGridApi.acknowledgeIncident(
+              activeWorkspace.id,
+              incident.id,
+            )
+          : await pulseGridApi.resolveIncident(
+              activeWorkspace.id,
+              incident.id,
+            );
+      setIncidents((prev) => {
+        const next = prev.map((inc) =>
+          inc.id === updated.id ? updated : inc,
+        );
+        const openCount = next.filter(
+          (i) => i.status === "OPEN" || i.status === "ACKNOWLEDGED",
+        ).length;
+        setOverview((ov) =>
+          ov
+            ? {
+                ...ov,
+                counts: {
+                  ...ov.counts,
+                  openIncidents: openCount,
+                },
+              }
+            : ov,
+        );
+        return next;
+      });
+      notify({
+        tone: action === "resolve" ? "ok" : "warn",
+        title:
+          action === "acknowledge"
+            ? "Incident acknowledged"
+            : "Incident resolved",
+        description: updated.title,
+      });
+    } catch (err) {
+      notify({
+        tone: "error",
+        title: `Could not ${action} incident`,
+        description:
+          err instanceof ApiError ? err.message : "Unexpected error.",
+      });
+    } finally {
+      setBusyIncidentId(null);
+    }
+  };
 
   return (
     <div className="page-stack">
@@ -855,6 +936,9 @@ function AuthenticatedWorkspaceView({
                 telemetry and broadcast live via SSE.
               </p>
             </div>
+            <Link to="/alerts" className="pg-btn pg-btn--secondary pg-btn--sm">
+              Manage Rules &amp; Audit Trail →
+            </Link>
           </div>
           <Card>
             <CardContent>
@@ -881,6 +965,30 @@ function AuthenticatedWorkspaceView({
                       >
                         {inc.status}
                       </Badge>
+                      {canOperate && inc.status === "OPEN" ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={busyIncidentId === inc.id}
+                          onClick={() =>
+                            void handleQuickIncidentAction(inc, "acknowledge")
+                          }
+                        >
+                          Acknowledge
+                        </Button>
+                      ) : null}
+                      {canOperate ? (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={busyIncidentId === inc.id}
+                          onClick={() =>
+                            void handleQuickIncidentAction(inc, "resolve")
+                          }
+                        >
+                          Resolve
+                        </Button>
+                      ) : null}
                       <Link
                         to={`/devices/${inc.deviceId}`}
                         className="pg-btn pg-btn--ghost pg-btn--sm"

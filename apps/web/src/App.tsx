@@ -8,6 +8,8 @@ import {
 import { ThemeProvider, ToastProvider } from "@pulsegrid/design-system";
 import { AuthProvider } from "./auth/AuthContext.js";
 import { AppShell } from "./components/AppShell.js";
+import { AlertsPage } from "./pages/AlertsPage.js";
+import { CommandsPage } from "./pages/CommandsPage.js";
 import { DesignSystemPage } from "./pages/DesignSystemPage.js";
 import { DeviceDetailPage } from "./pages/DeviceDetailPage.js";
 import { LoginPage } from "./pages/LoginPage.js";
@@ -22,6 +24,8 @@ export function AppRoutes() {
       <Routes>
         <Route element={<AppShell />}>
           <Route path="/" element={<OverviewPage />} />
+          <Route path="/alerts" element={<AlertsPage />} />
+          <Route path="/commands" element={<CommandsPage />} />
           <Route path="/devices/:deviceId" element={<DeviceDetailPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/design-system" element={<DesignSystemPage />} />

@@ -16,6 +16,7 @@ import type {
   TelemetryReading,
 } from "@pulsegrid/shared";
 import { AuditService } from "../audit/audit.service.js";
+import { CommandsService } from "../commands/commands.service.js";
 import type { Device } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { WorkspaceEventBus } from "../stream/workspace-event-bus.service.js";
@@ -202,6 +203,8 @@ export class SimulatorService implements OnModuleDestroy {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(TelemetryIngestionService)
     private readonly ingestionService: TelemetryIngestionService,
+    @Inject(CommandsService)
+    private readonly commandsService: CommandsService,
     @Inject(WorkspaceEventBus) private readonly eventBus: WorkspaceEventBus,
     @Inject(AuditService) private readonly auditService: AuditService,
   ) {}
@@ -469,6 +472,10 @@ export class SimulatorService implements OnModuleDestroy {
           source: "simulator",
         });
         results.push(result);
+        await this.commandsService.advanceSimulatedCommandsForDevice(
+          workspaceId,
+          device.id,
+        );
       }
 
       if (activeDevices.length > 0) {

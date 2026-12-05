@@ -2,7 +2,6 @@ import { Controller, Get, Inject, Param, Query, UseGuards } from "@nestjs/common
 import {
   TelemetryQuerySchema,
   type DeviceContextResponse,
-  type IncidentSummary,
   type TelemetryQueryInput,
   type TelemetryQueryResponse,
 } from "@pulsegrid/shared";
@@ -55,13 +54,5 @@ export class TelemetryController {
     @Param("deviceId") deviceId: string,
   ): Promise<DeviceContextResponse> {
     return this.queryService.getDeviceContext(ctx.workspaceId, deviceId);
-  }
-
-  @Get("incidents")
-  @RequireWorkspaceRole("VIEWER")
-  async listIncidents(
-    @CurrentWorkspace() ctx: WorkspaceMembershipContext,
-  ): Promise<IncidentSummary[]> {
-    return this.queryService.listWorkspaceIncidents(ctx.workspaceId);
   }
 }

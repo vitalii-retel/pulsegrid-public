@@ -22,6 +22,14 @@ import {
   TelemetryQuerySchema,
   WorkspaceStreamEventSchema,
 } from "./telemetry.js";
+import {
+  canTransitionCommandStatus,
+  canTransitionIncidentStatus,
+  CreateAlertRuleSchema,
+  CreateDeviceCommandSchema,
+  DeviceCommandCompleteSchema,
+  UpdateAlertRuleSchema,
+} from "./alerts-commands.js";
 
 describe("@pulsegrid/shared domain contracts", () => {
   it("validates core domain enums", () => {
@@ -125,5 +133,68 @@ describe("@pulsegrid/shared domain contracts", () => {
       timestamp: "2026-12-05T16:00:00.000Z",
     });
     expect(evt.type).toBe("connected");
+  });
+
+  it("validates alert rule schemas, incident/command state machines, and remote command payloads", () => {
+    const rule = CreateAlertRuleSchema.parse({
+      name: "  Bench Thermal Limit ",
+      metric: "temperature_c",
+      operator: "GT",
+      threshold: 75,
+    });
+    expect(rule.name).toBe("Bench Thermal Limit");
+    expect(rule.severity).toBe("WARNING");
+    expect(rule.enabled).toBe(true);
+
+    expect(() => UpdateAlertRuleSchema.parse({})).toThrow();
+    expect(UpdateAlertRuleSchema.parse({ enabled: false }).enabled).toBe(false);
+
+    expect(canTransitionIncidentStatus("OPEN", "ACKNOWLEDGED")).toBe(true);
+    expect(canTransitionIncidentStatus("OPEN", "RESOLVED")).toBe(true);
+    expect(canTransitionIncidentStatus("ACKNOWLEDGED", "RESOLVED")).toBe(true);
+    expect(canTransitionIncidentStatus("RESOLVED", "ACKNOWLEDGED")).toBe(false);
+    expect(canTransitionIncidentStatus("RESOLVED", "OPEN")).toBe(false);
+
+    expect(canTransitionCommandStatus("QUEUED", "ACKED")).toBe(true);
+    expect(canTransitionCommandStatus("ACKED", "EXECUTED")).toBe(true);
+    expect(canTransitionCommandStatus("ACKED", "FAILED")).toBe(true);
+    expect(canTransitionCommandStatus("QUEUED", "EXECUTED")).toBe(false);
+    expect(canTransitionCommandStatus("EXECUTED", "ACKED")).toBe(false);
+    expect(canTransitionCommandStatus("FAILED", "QUEUED")).toBe(false);
+
+    const setIntervalCmd = CreateDeviceCommandSchema.parse({
+      type: "SET_INTERVAL",
+      payload: { intervalSeconds: 15 },
+    });
+    expect(setIntervalCmd.type).toBe("SET_INTERVAL");
+
+    expect(() =>
+      CreateDeviceCommandSchema.parse({
+        type: "SET_INTERVAL",
+        payload: { intervalSeconds: 0 },
+      }),
+    ).toThrow();
+
+    expect(() =>
+      CreateDeviceCommandSchema.parse({
+        type: "SET_LED",
+        payload: { state: "PURPLE" },
+      }),
+    ).toThrow();
+
+    const complete = DeviceCommandCompleteSchema.parse({
+      status: "FAILED",
+      errorMessage: "Watchdog timeout",
+    });
+    expect(complete.status).toBe("FAILED");
+
+    const ruleEvt = WorkspaceStreamEventSchema.parse({
+      type: "alert_rule.updated",
+      workspaceId: "ws_123",
+      action: "deleted",
+      ruleId: "rule_1",
+      rule: null,
+    });
+    expect(ruleEvt.type).toBe("alert_rule.updated");
   });
 });

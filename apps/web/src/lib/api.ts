@@ -1,10 +1,18 @@
 import type {
+  AlertRuleQueryInput,
+  AlertRuleSummary,
+  AuditLogEntry,
   AuthSessionResponse,
+  CommandQueryInput,
+  CreateAlertRuleInput,
   CreateDeviceApiKeyInput,
+  CreateDeviceCommandInput,
   DeviceApiKeyCreated,
   DeviceApiKeyMetadata,
+  DeviceCommandDetail,
   DeviceContextResponse,
   DeviceDetail,
+  IncidentQueryInput,
   IncidentSummary,
   LoginInput,
   RegisterInput,
@@ -14,6 +22,8 @@ import type {
   SimulatorStatus,
   TelemetryQueryInput,
   TelemetryQueryResponse,
+  TransitionIncidentInput,
+  UpdateAlertRuleInput,
   WorkspaceOverview,
 } from "@pulsegrid/shared";
 
@@ -190,9 +200,155 @@ export const pulseGridApi = {
     );
   },
 
-  listIncidents(workspaceId: string): Promise<IncidentSummary[]> {
+  listIncidents(
+    workspaceId: string,
+    query: IncidentQueryInput = {},
+  ): Promise<IncidentSummary[]> {
+    const params = new URLSearchParams();
+    if (query.status) params.set("status", query.status);
+    if (query.severity) params.set("severity", query.severity);
+    if (query.deviceId) params.set("deviceId", query.deviceId);
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    const qs = params.toString();
     return requestJson<IncidentSummary[]>(
-      `/api/v1/workspaces/${workspaceId}/incidents`,
+      `/api/v1/workspaces/${workspaceId}/incidents${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  acknowledgeIncident(
+    workspaceId: string,
+    incidentId: string,
+    input: TransitionIncidentInput = {},
+  ): Promise<IncidentSummary> {
+    return requestJson<IncidentSummary>(
+      `/api/v1/workspaces/${workspaceId}/incidents/${incidentId}/acknowledge`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  resolveIncident(
+    workspaceId: string,
+    incidentId: string,
+    input: TransitionIncidentInput = {},
+  ): Promise<IncidentSummary> {
+    return requestJson<IncidentSummary>(
+      `/api/v1/workspaces/${workspaceId}/incidents/${incidentId}/resolve`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  getIncidentAudit(
+    workspaceId: string,
+    incidentId: string,
+  ): Promise<AuditLogEntry[]> {
+    return requestJson<AuditLogEntry[]>(
+      `/api/v1/workspaces/${workspaceId}/incidents/${incidentId}/audit`,
+    );
+  },
+
+  listAlertRules(
+    workspaceId: string,
+    query: AlertRuleQueryInput = {},
+  ): Promise<AlertRuleSummary[]> {
+    const params = new URLSearchParams();
+    if (query.deviceId) params.set("deviceId", query.deviceId);
+    if (query.enabled !== undefined) params.set("enabled", String(query.enabled));
+    const qs = params.toString();
+    return requestJson<AlertRuleSummary[]>(
+      `/api/v1/workspaces/${workspaceId}/alert-rules${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  createAlertRule(
+    workspaceId: string,
+    input: CreateAlertRuleInput,
+  ): Promise<AlertRuleSummary> {
+    return requestJson<AlertRuleSummary>(
+      `/api/v1/workspaces/${workspaceId}/alert-rules`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  updateAlertRule(
+    workspaceId: string,
+    ruleId: string,
+    input: UpdateAlertRuleInput,
+  ): Promise<AlertRuleSummary> {
+    return requestJson<AlertRuleSummary>(
+      `/api/v1/workspaces/${workspaceId}/alert-rules/${ruleId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  deleteAlertRule(workspaceId: string, ruleId: string): Promise<void> {
+    return requestJson<void>(
+      `/api/v1/workspaces/${workspaceId}/alert-rules/${ruleId}`,
+      {
+        method: "DELETE",
+      },
+    );
+  },
+
+  listCommands(
+    workspaceId: string,
+    query: CommandQueryInput = {},
+  ): Promise<DeviceCommandDetail[]> {
+    const params = new URLSearchParams();
+    if (query.deviceId) params.set("deviceId", query.deviceId);
+    if (query.status) params.set("status", query.status);
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    const qs = params.toString();
+    return requestJson<DeviceCommandDetail[]>(
+      `/api/v1/workspaces/${workspaceId}/commands${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  listDeviceCommands(
+    workspaceId: string,
+    deviceId: string,
+    query: Omit<CommandQueryInput, "deviceId"> = {},
+  ): Promise<DeviceCommandDetail[]> {
+    const params = new URLSearchParams();
+    if (query.status) params.set("status", query.status);
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    const qs = params.toString();
+    return requestJson<DeviceCommandDetail[]>(
+      `/api/v1/workspaces/${workspaceId}/devices/${deviceId}/commands${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  enqueueDeviceCommand(
+    workspaceId: string,
+    deviceId: string,
+    input: CreateDeviceCommandInput,
+  ): Promise<DeviceCommandDetail> {
+    return requestJson<DeviceCommandDetail>(
+      `/api/v1/workspaces/${workspaceId}/devices/${deviceId}/commands`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  getCommandAudit(
+    workspaceId: string,
+    commandId: string,
+  ): Promise<AuditLogEntry[]> {
+    return requestJson<AuditLogEntry[]>(
+      `/api/v1/workspaces/${workspaceId}/commands/${commandId}/audit`,
     );
   },
 

@@ -1,6 +1,10 @@
 import {
   TELEMETRY_WINDOW_MS,
+  type AlertOperator,
+  type AlertSeverity,
+  type CommandStatus,
   type DeviceStatus,
+  type IncidentStatus,
   type TelemetryPointDto,
   type TelemetryQueryResponse,
   type TelemetrySeries,
@@ -33,6 +37,60 @@ export function deviceDotTone(
       return "error";
     case "MAINTENANCE":
       return "offline";
+  }
+}
+
+export function operatorSymbol(operator: AlertOperator): string {
+  switch (operator) {
+    case "GT":
+      return ">";
+    case "GTE":
+      return "≥";
+    case "LT":
+      return "<";
+    case "LTE":
+      return "≤";
+  }
+}
+
+export function severityBadgeTone(
+  severity: AlertSeverity,
+): "error" | "warn" | "accent" {
+  switch (severity) {
+    case "CRITICAL":
+      return "error";
+    case "WARNING":
+      return "warn";
+    case "INFO":
+      return "accent";
+  }
+}
+
+export function incidentStatusTone(
+  status: IncidentStatus,
+): "error" | "warn" | "ok" {
+  switch (status) {
+    case "OPEN":
+      return "error";
+    case "ACKNOWLEDGED":
+      return "warn";
+    case "RESOLVED":
+      return "ok";
+  }
+}
+
+export function commandStatusTone(
+  status: CommandStatus,
+): "accent" | "warn" | "ok" | "error" {
+  switch (status) {
+    case "QUEUED":
+      return "accent";
+    case "ACKED":
+      return "warn";
+    case "EXECUTED":
+      return "ok";
+    case "FAILED":
+      return "error";
   }
 }
 

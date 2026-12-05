@@ -41,6 +41,26 @@ export function AppShell() {
               >
                 Overview
               </NavLink>
+              {status === "authenticated" ? (
+                <>
+                  <NavLink
+                    to="/alerts"
+                    className={({ isActive }) =>
+                      `app-nav__link${isActive ? " app-nav__link--active" : ""}`
+                    }
+                  >
+                    Alerts
+                  </NavLink>
+                  <NavLink
+                    to="/commands"
+                    className={({ isActive }) =>
+                      `app-nav__link${isActive ? " app-nav__link--active" : ""}`
+                    }
+                  >
+                    Commands
+                  </NavLink>
+                </>
+              ) : null}
               <NavLink
                 to="/design-system"
                 className={({ isActive }) =>

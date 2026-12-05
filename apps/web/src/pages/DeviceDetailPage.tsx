@@ -13,17 +13,21 @@ import {
   StatusDot,
   useToast,
 } from "@pulsegrid/design-system";
-import type {
-  DeviceApiKeyCreated,
-  DeviceApiKeyMetadata,
-  DeviceContextResponse,
-  IncidentSummary,
-  SimulatorStatus,
-  TelemetryQueryResponse,
-  TelemetryWindow,
-  WorkspaceStreamEvent,
+import {
+  hasMinimumWorkspaceRole,
+  type AlertRuleSummary,
+  type DeviceApiKeyCreated,
+  type DeviceApiKeyMetadata,
+  type DeviceCommandDetail,
+  type DeviceContextResponse,
+  type IncidentSummary,
+  type SimulatorStatus,
+  type TelemetryQueryResponse,
+  type TelemetryWindow,
+  type WorkspaceStreamEvent,
 } from "@pulsegrid/shared";
 import { useAuth } from "../auth/AuthContext.js";
+import { CommandDispatchForm } from "../components/CommandDispatchForm.js";
 import { SecretKeyBanner } from "../components/SecretKeyBanner.js";
 import { SimulatorPanel } from "../components/SimulatorPanel.js";
 import {
@@ -33,23 +37,14 @@ import {
 import { useWorkspaceStream } from "../hooks/useWorkspaceStream.js";
 import { ApiError, pulseGridApi } from "../lib/api.js";
 import {
+  commandStatusTone,
   deviceBadgeTone,
   formatRelativeTime,
+  incidentStatusTone,
   mergeTelemetryPoints,
+  operatorSymbol,
+  severityBadgeTone,
 } from "../lib/telemetry-utils.js";
-
-function severityTone(
-  severity: IncidentSummary["severity"],
-): "error" | "warn" | "accent" {
-  switch (severity) {
-    case "CRITICAL":
-      return "error";
-    case "WARNING":
-      return "warn";
-    case "INFO":
-      return "accent";
-  }
-}
 
 export function DeviceDetailPage() {
   const { deviceId } = useParams<{ deviceId: string }>();
@@ -57,8 +52,14 @@ export function DeviceDetailPage() {
   const { status: authStatus, activeWorkspace } = useAuth();
 
   const workspaceId = activeWorkspace?.id ?? null;
+  const canOperate = activeWorkspace
+    ? hasMinimumWorkspaceRole(activeWorkspace.role, "OPERATOR")
+    : false;
 
   const [context, setContext] = useState<DeviceContextResponse | null>(null);
+  const [commands, setCommands] = useState<DeviceCommandDetail[]>([]);
+  const [busyIncidentId, setBusyIncidentId] = useState<string | null>(null);
+  const [busyRuleId, setBusyRuleId] = useState<string | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetryQueryResponse | null>(
     null,
   );
@@ -96,11 +97,13 @@ export function DeviceDetailPage() {
     Promise.all([
       pulseGridApi.getDeviceContext(workspaceId, deviceId),
       pulseGridApi.getSimulatorStatus(workspaceId).catch(() => null),
+      pulseGridApi.listDeviceCommands(workspaceId, deviceId, { limit: 25 }).catch(() => []),
     ])
-      .then(([ctxData, simStatus]) => {
+      .then(([ctxData, simStatus, deviceCommands]) => {
         if (cancelled) return;
         setContext(ctxData);
         if (simStatus) setSimulator(simStatus);
+        setCommands(deviceCommands);
         setError(null);
       })
       .catch((err) => {
@@ -240,6 +243,86 @@ export function DeviceDetailPage() {
         return;
       }
 
+      if (event.type === "alert_rule.updated") {
+        setContext((prev) => {
+          if (!prev) return prev;
+          if (event.action === "deleted") {
+            return {
+              ...prev,
+              alertRules: prev.alertRules.filter((r) => r.id !== event.ruleId),
+            };
+          }
+          if (!event.rule) return prev;
+          const appliesToDevice =
+            event.rule.deviceId === null || event.rule.deviceId === deviceId;
+          const exists = prev.alertRules.some((r) => r.id === event.rule!.id);
+          if (!appliesToDevice) {
+            return {
+              ...prev,
+              alertRules: prev.alertRules.filter(
+                (r) => r.id !== event.rule!.id,
+              ),
+            };
+          }
+          return {
+            ...prev,
+            alertRules: exists
+              ? prev.alertRules.map((r) =>
+                  r.id === event.rule!.id ? event.rule! : r,
+                )
+              : [event.rule, ...prev.alertRules],
+          };
+        });
+        return;
+      }
+
+      if (event.type === "command.updated" && event.deviceId === deviceId) {
+        const incoming = event.command;
+        setCommands((prev) => {
+          const exists = prev.some((c) => c.id === incoming.id);
+          if (exists) {
+            return prev.map((c) =>
+              c.id === incoming.id
+                ? {
+                    ...c,
+                    status: incoming.status,
+                    payload: incoming.payload,
+                    ackedAt: incoming.ackedAt ?? c.ackedAt,
+                    completedAt: incoming.completedAt ?? c.completedAt,
+                    result: incoming.result ?? c.result,
+                    errorMessage:
+                      incoming.errorMessage !== undefined
+                        ? incoming.errorMessage
+                        : c.errorMessage,
+                    updatedAt: incoming.updatedAt ?? c.updatedAt,
+                  }
+                : c,
+            );
+          }
+          const synthesized: DeviceCommandDetail = {
+            id: incoming.id,
+            workspaceId: event.workspaceId,
+            deviceId: event.deviceId,
+            deviceSlug: incoming.deviceSlug,
+            deviceName: incoming.deviceName,
+            type: incoming.type,
+            payload: incoming.payload,
+            status: incoming.status,
+            requestedByUserId: null,
+            requestedByName: null,
+            channel: incoming.channel ?? "web",
+            ackedAt: incoming.ackedAt ?? null,
+            completedAt: incoming.completedAt ?? null,
+            result: incoming.result ?? null,
+            errorMessage: incoming.errorMessage ?? null,
+            createdAt: incoming.createdAt,
+            updatedAt: incoming.updatedAt ?? incoming.createdAt,
+          };
+          return [synthesized, ...prev];
+        });
+        return;
+      }
+
       if (event.type === "device.updated" && event.device.id === deviceId) {
         setContext((prev) => (prev ? { ...prev, device: event.device } : prev));
       }
@@ -267,6 +350,81 @@ export function DeviceDetailPage() {
     }
     return context.alertRules.filter((r) => r.metric === selectedMetric);
   }, [context, selectedMetric, telemetry]);
+
+  const handleIncidentAction = async (
+    incident: IncidentSummary,
+    action: "acknowledge" | "resolve",
+  ) => {
+    if (!workspaceId) return;
+    setBusyIncidentId(incident.id);
+    try {
+      const updated =
+        action === "acknowledge"
+          ? await pulseGridApi.acknowledgeIncident(workspaceId, incident.id)
+          : await pulseGridApi.resolveIncident(workspaceId, incident.id);
+      setContext((prev) =>
+        prev
+          ? {
+              ...prev,
+              incidents: prev.incidents.map((i) =>
+                i.id === updated.id ? updated : i,
+              ),
+            }
+          : prev,
+      );
+      notify({
+        tone: action === "resolve" ? "ok" : "warn",
+        title:
+          action === "acknowledge"
+            ? "Incident acknowledged"
+            : "Incident resolved",
+        description: updated.title,
+      });
+    } catch (err) {
+      notify({
+        tone: "error",
+        title: `Could not ${action} incident`,
+        description:
+          err instanceof ApiError ? err.message : "Unexpected error.",
+      });
+    } finally {
+      setBusyIncidentId(null);
+    }
+  };
+
+  const handleToggleRule = async (rule: AlertRuleSummary) => {
+    if (!workspaceId) return;
+    setBusyRuleId(rule.id);
+    try {
+      const updated = await pulseGridApi.updateAlertRule(workspaceId, rule.id, {
+        enabled: !rule.enabled,
+      });
+      setContext((prev) =>
+        prev
+          ? {
+              ...prev,
+              alertRules: prev.alertRules.map((r) =>
+                r.id === updated.id ? updated : r,
+              ),
+            }
+          : prev,
+      );
+      notify({
+        tone: "info",
+        title: updated.enabled ? "Alert rule enabled" : "Alert rule paused",
+        description: updated.name,
+      });
+    } catch (err) {
+      notify({
+        tone: "error",
+        title: "Failed to toggle alert rule",
+        description:
+          err instanceof ApiError ? err.message : "Unexpected error.",
+      });
+    } finally {
+      setBusyRuleId(null);
+    }
+  };
 
   const handleCreateKey = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -543,9 +701,14 @@ export function DeviceDetailPage() {
 
       {/* Alert Rules & Incidents */}
       <section className="section-block" aria-labelledby="device-alerts-heading">
-        <h2 id="device-alerts-heading" className="section-title">
-          Alert Rules &amp; Incidents
-        </h2>
+        <div className="section-header">
+          <h2 id="device-alerts-heading" className="section-title">
+            Alert Rules &amp; Incidents
+          </h2>
+          <Link to="/alerts" className="pg-btn pg-btn--secondary pg-btn--sm">
+            Manage All Alerts →
+          </Link>
+        </div>
         <div className="grid-2">
           <Card>
             <CardHeader>
@@ -566,15 +729,34 @@ export function DeviceDetailPage() {
                       <div>
                         <div className="key-row__title">{rule.name}</div>
                         <div className="key-row__meta pg-mono">
-                          {rule.metric} {rule.operator} {rule.threshold}
+                          {rule.metric} {operatorSymbol(rule.operator)}{" "}
+                          {rule.threshold}
                         </div>
                       </div>
-                      <Badge
-                        tone={severityTone(rule.severity)}
-                        size="sm"
-                      >
-                        {rule.severity}
-                      </Badge>
+                      <div className="key-row__actions">
+                        <Badge
+                          tone={severityBadgeTone(rule.severity)}
+                          size="sm"
+                        >
+                          {rule.severity}
+                        </Badge>
+                        <Badge
+                          tone={rule.enabled ? "ok" : "neutral"}
+                          size="sm"
+                        >
+                          {rule.enabled ? "Enabled" : "Paused"}
+                        </Badge>
+                        {canOperate ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={busyRuleId === rule.id}
+                            onClick={() => void handleToggleRule(rule)}
+                          >
+                            {rule.enabled ? "Pause" : "Enable"}
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -606,21 +788,36 @@ export function DeviceDetailPage() {
                         </div>
                       </div>
                       <div className="key-row__actions">
-                        <Badge tone={severityTone(inc.severity)} size="sm">
+                        <Badge tone={severityBadgeTone(inc.severity)} size="sm">
                           {inc.severity}
                         </Badge>
-                        <Badge
-                          tone={
-                            inc.status === "OPEN"
-                              ? "error"
-                              : inc.status === "ACKNOWLEDGED"
-                                ? "warn"
-                                : "ok"
-                          }
-                          size="sm"
-                        >
+                        <Badge tone={incidentStatusTone(inc.status)} size="sm">
                           {inc.status}
                         </Badge>
+                        {canOperate && inc.status === "OPEN" ? (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={busyIncidentId === inc.id}
+                            onClick={() =>
+                              void handleIncidentAction(inc, "acknowledge")
+                            }
+                          >
+                            Acknowledge
+                          </Button>
+                        ) : null}
+                        {canOperate && inc.status !== "RESOLVED" ? (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={busyIncidentId === inc.id}
+                            onClick={() =>
+                              void handleIncidentAction(inc, "resolve")
+                            }
+                          >
+                            Resolve
+                          </Button>
+                        ) : null}
                       </div>
                     </div>
                   ))}
@@ -629,6 +826,77 @@ export function DeviceDetailPage() {
             </CardContent>
           </Card>
         </div>
+      </section>
+
+      {/* Device Remote Command Queue */}
+      <section className="section-block" aria-labelledby="device-commands-heading">
+        <div className="section-header">
+          <div>
+            <h2 id="device-commands-heading" className="section-title">
+              Remote Command Queue
+            </h2>
+            <p className="section-desc">
+              Dispatch validated commands to {device.name}. Delivered on next
+              telemetry POST or device poll and synced live via SSE.
+            </p>
+          </div>
+          <Link to="/commands" className="pg-btn pg-btn--secondary pg-btn--sm">
+            Full Command Queue →
+          </Link>
+        </div>
+        <Card>
+          <CardContent>
+            <CommandDispatchForm
+              workspaceId={activeWorkspace.id}
+              role={activeWorkspace.role}
+              devices={[device]}
+              fixedDeviceId={device.id}
+              onDispatched={(created) => {
+                setCommands((prev) =>
+                  prev.some((c) => c.id === created.id)
+                    ? prev
+                    : [created, ...prev],
+                );
+              }}
+            />
+
+            <div className="key-list">
+              {commands.length === 0 ? (
+                <p className="section-desc">
+                  No remote commands dispatched to this device yet.
+                </p>
+              ) : (
+                commands.slice(0, 8).map((cmd) => (
+                  <div key={cmd.id} className="key-row">
+                    <div>
+                      <div className="key-row__title pg-mono">
+                        {cmd.type}
+                        {cmd.payload ? ` ${JSON.stringify(cmd.payload)}` : ""}
+                      </div>
+                      <div className="key-row__meta pg-mono">
+                        Queued {formatRelativeTime(cmd.createdAt)}
+                        {cmd.ackedAt
+                          ? ` · Acked ${formatRelativeTime(cmd.ackedAt)}`
+                          : ""}
+                        {cmd.completedAt
+                          ? ` · Finished ${formatRelativeTime(cmd.completedAt)}`
+                          : ""}
+                      </div>
+                    </div>
+                    <div className="key-row__actions">
+                      <Badge tone="neutral" size="sm">
+                        {cmd.channel}
+                      </Badge>
+                      <Badge tone={commandStatusTone(cmd.status)} size="sm" dot>
+                        {cmd.status}
+                      </Badge>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </section>
 
       {/* HTTPS Ingestion Quickstart */}

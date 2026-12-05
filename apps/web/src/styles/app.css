@@ -1120,3 +1120,304 @@
   overflow-x: auto;
   line-height: 1.5;
 }
+
+/* ---------- Phase 4: Alerts, Incident Triage, Audit Trail & Remote Commands ---------- */
+
+.filter-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--pg-space-4);
+  flex-wrap: wrap;
+}
+
+.filter-bar__selects {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--pg-space-3);
+  flex-wrap: wrap;
+}
+
+.filter-bar__selects > * {
+  min-width: 11rem;
+}
+
+.triage-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-3);
+}
+
+.triage-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--pg-space-4);
+  flex-wrap: wrap;
+}
+
+.triage-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-2);
+  min-width: 0;
+  flex: 1 1 20rem;
+}
+
+.triage-row__badges {
+  display: flex;
+  align-items: center;
+  gap: var(--pg-space-2);
+  flex-wrap: wrap;
+}
+
+.triage-row__title {
+  margin: 0;
+  font-size: var(--pg-raw-text-md);
+  font-weight: 600;
+  color: var(--pg-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.triage-row__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--pg-space-3);
+  flex-wrap: wrap;
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-muted);
+}
+
+.triage-row__controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--pg-space-2);
+  flex: 0 1 auto;
+}
+
+.triage-note-group {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--pg-space-2);
+  flex-wrap: wrap;
+}
+
+.triage-note-group > :first-child {
+  min-width: 13rem;
+}
+
+.triage-buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--pg-space-2);
+  flex-wrap: wrap;
+}
+
+.triage-audit-box {
+  margin-top: var(--pg-space-4);
+  padding-top: var(--pg-space-4);
+  border-top: 1px solid var(--pg-border-subtle);
+}
+
+.audit-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-2);
+}
+
+.audit-timeline--empty {
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-muted);
+  padding: var(--pg-space-2) 0;
+}
+
+.audit-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: var(--pg-space-3);
+  border-radius: var(--pg-radius-sm);
+  background-color: var(--pg-bg-subtle);
+  border: 1px solid var(--pg-border-subtle);
+}
+
+.audit-item__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pg-space-2);
+  flex-wrap: wrap;
+}
+
+.audit-item__action {
+  font-size: var(--pg-raw-text-xs);
+  font-weight: 600;
+  color: var(--pg-text-primary);
+}
+
+.audit-item__badges {
+  display: flex;
+  align-items: center;
+  gap: var(--pg-space-2);
+  flex-wrap: wrap;
+}
+
+.audit-transition {
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-accent-primary);
+  background-color: var(--pg-accent-subtle);
+  border: 1px solid var(--pg-accent-border);
+  border-radius: var(--pg-radius-full);
+  padding: 0.125rem 0.5rem;
+}
+
+.audit-item__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pg-space-2);
+  flex-wrap: wrap;
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-muted);
+}
+
+.audit-item__note {
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-secondary);
+  font-style: italic;
+}
+
+.audit-item__error {
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-status-error);
+}
+
+.rule-create-form,
+.rule-edit-form,
+.command-dispatch-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-4);
+}
+
+.rule-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--pg-space-3);
+  align-items: end;
+}
+
+.rule-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-3);
+}
+
+.rule-edit-form {
+  padding: var(--pg-space-4);
+  border-radius: var(--pg-radius-md);
+  background-color: var(--pg-bg-subtle);
+  border: 1px solid var(--pg-accent-border);
+}
+
+.command-dispatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--pg-space-3);
+  align-items: end;
+}
+
+.command-dispatch-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--pg-space-3);
+  flex-wrap: wrap;
+}
+
+.command-type-pill {
+  font-size: var(--pg-raw-text-xs);
+  font-weight: 700;
+  color: var(--pg-text-primary);
+  background-color: var(--pg-bg-subtle);
+  border: 1px solid var(--pg-border-strong);
+  border-radius: var(--pg-radius-sm);
+  padding: 0.125rem 0.5rem;
+}
+
+.command-pipeline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pg-space-2);
+  flex-wrap: wrap;
+  font-size: var(--pg-raw-text-xs);
+}
+
+.command-step {
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--pg-radius-full);
+  border: 1px solid var(--pg-border-subtle);
+  background-color: var(--pg-bg-subtle);
+  color: var(--pg-text-muted);
+}
+
+.command-step--done {
+  border-color: var(--pg-accent-border);
+  background-color: var(--pg-accent-subtle);
+  color: var(--pg-accent-primary);
+}
+
+.command-step--ok {
+  border-color: var(--pg-status-ok-border);
+  background-color: var(--pg-status-ok-bg);
+  color: var(--pg-status-ok);
+}
+
+.command-step--error {
+  border-color: var(--pg-status-error-border);
+  background-color: var(--pg-status-error-bg);
+  color: var(--pg-status-error);
+}
+
+.command-step__arrow {
+  color: var(--pg-text-muted);
+}
+
+.command-json-chip {
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-secondary);
+  background-color: var(--pg-bg-subtle);
+  border: 1px solid var(--pg-border-subtle);
+  border-radius: var(--pg-radius-sm);
+  padding: 0.25rem 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.command-json-chip--ok {
+  border-color: var(--pg-status-ok-border);
+  background-color: var(--pg-status-ok-bg);
+  color: var(--pg-status-ok);
+}
+
+.command-json-chip--error {
+  border-color: var(--pg-status-error-border);
+  background-color: var(--pg-status-error-bg);
+  color: var(--pg-status-error);
+}
+
+@media (max-width: 680px) {
+  .triage-row__controls {
+    align-items: flex-start;
+    width: 100%;
+  }
+  .triage-note-group {
+    width: 100%;
+  }
+  .triage-note-group > :first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
