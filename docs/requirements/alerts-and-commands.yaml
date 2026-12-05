@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=./schema/requirement.schema.json
+schemaVersion: 1
+area: api-alerts-commands
+summary: Threshold alert rule engine, incident lifecycle with audit logging, and remote device command queue state machine.
+
+definitions:
+  incident-state: One of OPEN, ACKNOWLEDGED, or RESOLVED.
+  command-state: One of QUEUED, ACKED, EXECUTED, or FAILED.
+
+requirements:
+  - id: REQ-alerts-and-incidents
+    title: Threshold alert rules automatically open incidents and track acknowledgement and resolution with audit logs
+    kind: domain
+    intent: Detect hardware anomalies automatically and provide an auditable incident triage workflow.
+    status: draft
+    priority: high
+    rules:
+      - id: threshold-evaluation-and-dedup
+        rule: >-
+          When ingested telemetry breaches an enabled alert rule threshold (e.g., temperature_c > 75),
+          the system opens an incident if one is not already open/acknowledged for that device and rule,
+          avoiding duplicate incident floods on consecutive breaching readings.
+        examples:
+          - given: An enabled rule triggers when temperature_c > 75 for esp32-lab-02
+            when: Two consecutive readings of 76.4 and 77.1 arrive
+            then: Exactly one OPEN incident is created and its latest observed value is updated
+      - id: incident-lifecycle-and-audit
+        rule: >-
+          Authorized operators can transition an OPEN incident to ACKNOWLEDGED and OPEN/ACKNOWLEDGED
+          incidents to RESOLVED; every transition records an immutable audit log entry capturing actor,
+          channel (web or mcp), timestamp, and previous/next state.
+        examples:
+          - given: An OPEN incident exists for esp32-lab-02
+            when: An operator acknowledges it via the Web UI or MCP
+            then: The incident status becomes ACKNOWLEDGED and an audit log entry records the actor and channel
+    tests:
+      - id: TEST-alerts-and-incidents
+        rules:
+          - threshold-evaluation-and-dedup
+          - incident-lifecycle-and-audit
+
+  - id: REQ-remote-command-queue
+    title: Remote device commands follow a validated state machine from dispatch to execution
+    kind: domain
+    intent: Provide reliable, auditable remote control of connected devices (e.g., REBOOT, SET_INTERVAL).
+    status: draft
+    priority: high
+    rules:
+      - id: command-state-transitions
+        rule: >-
+          Operators can queue validated commands for a device in QUEUED state; devices acknowledge
+          receipt (ACKED) and report completion (EXECUTED or FAILED); invalid backward transitions
+          from terminal states (EXECUTED, FAILED) are rejected, and all dispatches are audit-logged.
+        examples:
+          - given: A REBOOT command is in EXECUTED state
+            when: A late or duplicate request tries to revert it to QUEUED or ACKED
+            then: The transition is rejected and the command remains EXECUTED
+    tests:
+      - id: TEST-remote-command-queue
+        rules:
+          - command-state-transitions

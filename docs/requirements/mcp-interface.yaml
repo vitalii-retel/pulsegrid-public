@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=./schema/requirement.schema.json
+schemaVersion: 1
+area: api-mcp
+summary: Remote Streamable HTTP MCP server providing full headless control of PulseGrid and interactive MCP App UI widgets inside AI chat agents.
+
+definitions:
+  mcp-client: Any compatible AI chat agent or IDE connecting to PulseGrid's remote /mcp endpoint.
+  mcp-app-widget: Interactive UI resource (ui://pulsegrid/*) rendered inline inside MCP-App-capable chat clients using PulseGrid's shared design tokens.
+
+requirements:
+  - id: REQ-mcp-headless-parity
+    title: Users can operate core PulseGrid workflows entirely via MCP tools and resources with full RBAC parity
+    kind: functional
+    intent: Enable users to monitor devices, inspect telemetry, manage alert rules, triage incidents, and send device commands directly from an AI chat agent without opening the Web UI.
+    status: draft
+    priority: critical
+    rules:
+      - id: full-domain-tool-and-resource-coverage
+        rule: >-
+          The remote Streamable HTTP MCP server exposes validated tools and read-only resources for
+          listing devices, querying time-range telemetry, inspecting/acknowledging/resolving incidents,
+          creating/toggling alert rules, queuing device commands, and controlling the simulator,
+          returning structured responses usable by text-only MCP clients.
+        examples:
+          - given: An authenticated AI chat agent connected to /mcp
+            when: The user asks to check overheating devices and acknowledge an active alert
+            then: The agent invokes MCP tools that return telemetry data and transition the incident to ACKNOWLEDGED without the user opening the Web UI
+      - id: mcp-auth-rbac-and-live-sync
+        rule: >-
+          Every MCP call authenticates to a scoped workspace principal, enforces the same RBAC rules
+          and audit logging (tagged with channel=mcp) as the REST API, and emits live SSE events so
+          any open Web Console reflects agent-driven changes immediately.
+        examples:
+          - given: A VIEWER-scoped MCP token attempts to invoke send_device_command
+            when: The MCP server handles the tool call
+            then: The call is rejected with an authorization error and no command is queued
+    tests:
+      - id: TEST-mcp-headless-parity
+        rules:
+          - full-domain-tool-and-resource-coverage
+          - mcp-auth-rbac-and-live-sync
+
+  - id: REQ-mcp-app-widgets
+    title: Key MCP tools provide interactive MCP App UI widgets styled with the shared design system
+    kind: ux
+    intent: Render rich, interactive telemetry charts and action cards directly inside MCP-App-capable AI chat agents while degrading cleanly in text-only clients.
+    status: draft
+    priority: high
+    rules:
+      - id: interactive-widget-rendering-and-theme-sync
+        rule: >-
+          Device inspection and fleet overview MCP tools attach interactive MCP App UI resources
+          rendering live telemetry metrics, threshold visualizations, and direct action triggers
+          (such as Acknowledge Alert and Send Reboot Command) using PulseGrid's shared design tokens
+          and adapting to the host chat client's light or dark theme.
+        examples:
+          - given: An MCP-App-capable AI chat client in light mode invokes get_device_telemetry for esp32-lab-02
+            when: The tool response renders in chat
+            then: An interactive light-themed PulseGrid telemetry card displays metrics, chart, and working action buttons alongside a complete text fallback
+    tests:
+      - id: TEST-mcp-app-widgets
+        rules:
+          - interactive-widget-rendering-and-theme-sync

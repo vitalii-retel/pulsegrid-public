@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=./schema/requirement.schema.json
+schemaVersion: 1
+area: api-core
+summary: Device fleet registry, HTTPS JSON telemetry ingestion, built-in server-side simulator, time-range queries, and live SSE dashboard updates.
+
+definitions:
+  telemetry-reading: Timestamped numeric metric map (e.g., temperature_c, voltage_v, rssi_dbm, battery_pct) associated with a registered device.
+  device-status: Derived connectivity and health state — online (recent heartbeat, no open critical alert), warning (active alert), or offline (heartbeat timeout exceeded).
+
+requirements:
+  - id: REQ-telemetry-https-ingestion
+    title: Devices and simulators ingest validated telemetry over HTTPS into a single domain pipeline
+    kind: functional
+    intent: Support real ESP32/host hardware and the built-in simulator through one consistent, validated ingestion contract.
+    status: draft
+    priority: critical
+    rules:
+      - id: validated-device-ingest
+        rule: >-
+          Authenticated devices submit JSON telemetry payloads to the ingestion endpoint; valid payloads
+          update device last-seen metadata, persist timestamped readings, trigger alert evaluation,
+          broadcast a live event, and return any queued commands for that device.
+        examples:
+          - given: An active device with a valid API key and one QUEUED command
+            when: It posts a valid temperature and voltage telemetry payload
+            then: The readings are persisted, last-seen is updated, and the response includes the pending command
+      - id: built-in-simulator-control
+        rule: >-
+          Authorized workspace operators can start, stop, and trigger fault scenarios (such as a thermal
+          spike or signal drop) in the built-in telemetry simulator, feeding the exact same ingestion
+          pipeline as external devices.
+        examples:
+          - given: The simulator is running in the Demo Workspace
+            when: An operator triggers a thermal spike scenario on esp32-lab-02
+            then: Elevated temperature points appear in the live chart and trigger matching threshold alert rules
+    tests:
+      - id: TEST-telemetry-ingest-and-simulator
+        rules:
+          - validated-device-ingest
+          - built-in-simulator-control
+
+  - id: REQ-telemetry-queries-and-sse
+    title: Fleet dashboard queries historical time windows and streams live updates via SSE
+    kind: functional
+    intent: Provide smooth real-time observability without manual page refreshes or aggressive client polling.
+    status: draft
+    priority: high
+    rules:
+      - id: time-range-telemetry-query
+        rule: >-
+          Clients can query telemetry for a device or zone across selectable time windows (e.g., 15m,
+          1h, 6h, 24h) returning ordered metric points and summary statistics.
+        examples:
+          - given: A device has recorded telemetry over the past 6 hours
+            when: A user selects the 6h window on the Fleet Overview chart
+            then: Readings within the last 6 hours are returned in chronological order
+      - id: live-sse-broadcast
+        rule: >-
+          Authenticated workspace clients subscribing to the live event stream receive real-time events
+          for newly ingested telemetry, incident changes, and command state transitions scoped strictly
+          to their active workspace.
+        examples:
+          - given: A user is viewing the Fleet Overview with an active SSE stream
+            when: New telemetry arrives or an incident is acknowledged via MCP or another tab
+            then: The dashboard updates live without a full page reload
+    tests:
+      - id: TEST-telemetry-queries-and-sse
+        rules:
+          - time-range-telemetry-query
+          - live-sse-broadcast

@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=./schema/requirement.schema.json
+schemaVersion: 1
+area: design-system
+summary: Token-driven theming (light, dark, system, extensible to future themes), shared UI primitives, accessibility standards, and the public /design-system showcase page.
+
+definitions:
+  theme-mode: User-selectable theme preference — initially light, dark, or system (resolved from OS color scheme), extensible via named theme definitions.
+  showcase-route: Publicly accessible /design-system page requiring no authentication.
+
+requirements:
+  - id: REQ-ds-extensible-theming
+    title: Theme engine supports light, dark, and system modes with clean extensibility for additional themes
+    kind: ux
+    intent: Allow users to switch themes seamlessly without flash-of-wrong-theme and let engineers add new themes without modifying UI components.
+    status: draft
+    priority: high
+    rules:
+      - id: light-dark-system-modes
+        rule: >-
+          Users can switch between light, dark, and system theme preferences; the selection persists
+          across reloads, applies before initial paint to avoid visual flash, and reacts live to OS
+          color-scheme changes while in system mode.
+        examples:
+          - given: A user selects dark mode in the theme switcher
+            when: The page reloads
+            then: The application renders in dark mode immediately without flashing light styles
+      - id: token-driven-theme-extensibility
+        rule: >-
+          UI components style surfaces, borders, text, focus outlines, and status accents exclusively
+          through semantic/component design tokens so registering an additional theme requires only
+          defining its semantic token set and registering its theme ID.
+        examples:
+          - given: A new named theme token set is added to the design system registry
+            when: That theme is activated on the root element
+            then: All core primitives and dashboard cards adopt the new theme without component code edits
+    tests:
+      - id: TEST-ds-theme-switching
+        rules:
+          - light-dark-system-modes
+          - token-driven-theme-extensibility
+
+  - id: REQ-ds-public-showcase
+    title: Public /design-system page documents tokens, live theme switching, and interactive UI primitives
+    kind: ux
+    intent: Demonstrate design-system engineering directly in the deployed application and give engineers/AI agents a live visual reference.
+    status: draft
+    priority: high
+    rules:
+      - id: unauthenticated-access-and-specimens
+        rule: >-
+          Visiting /design-system without signing in renders a responsive design-system showcase
+          containing a live theme switcher, semantic color token swatches, typography specimens,
+          and interactive previews of core primitives (buttons, badges, status indicators, inputs,
+          cards, and telemetry sparklines).
+        examples:
+          - given: An unauthenticated visitor navigates to /design-system
+            when: They toggle between Light and Dark themes and interact with specimen controls
+            then: Every token swatch and component preview updates live with no console errors or horizontal overflow on desktop or mobile
+    tests:
+      - id: TEST-ds-showcase-page
+        rules:
+          - unauthenticated-access-and-specimens

@@ -1,0 +1,84 @@
+# Repository area map: what each area is, whether it is deployed, and where its requirements live.
+# Read by humans, AI agents, and scripts/check_requirements.py.
+
+version: 1
+
+statuses:
+  active: Maintained code or documentation. New work belongs here.
+  planned: Scaffolded area awaiting its scheduled implementation phase (see docs/roadmap.md).
+  archived: Kept for reference only; avoid adding new features.
+
+areas:
+  - id: design-system
+    path: packages/design-system/
+    status: planned
+    deployed: true
+    requirements: docs/requirements/design-system.yaml
+    what: Shared 3-layer CSS design tokens (light/dark/system, extensible), theme engine, and accessible React UI primitives.
+
+  - id: shared
+    path: packages/shared/
+    status: planned
+    deployed: true
+    what: Shared Zod schemas, domain enums, and TypeScript contracts reused across API, Web UI, and MCP widgets.
+
+  - id: api-core
+    path: apps/api/
+    status: planned
+    deployed: true
+    requirements: docs/requirements/fleet-and-telemetry.yaml
+    what: NestJS modular backend with Prisma/PostgreSQL, Auth/RBAC, Fleet, Telemetry Ingestion, Simulator, Alert Rules, Commands, and SSE.
+
+  - id: api-auth
+    path: apps/api/
+    status: planned
+    deployed: true
+    requirements: docs/requirements/auth-and-workspaces.yaml
+    what: Authentication, workspace multi-tenancy, RBAC permissions, demo workspace seeding, and hashed device API tokens.
+
+  - id: api-alerts-commands
+    path: apps/api/
+    status: planned
+    deployed: true
+    requirements: docs/requirements/alerts-and-commands.yaml
+    what: Threshold alert rule evaluation, incident lifecycle with audit logs, and device remote command queue state machine.
+
+  - id: api-mcp
+    path: apps/api/
+    status: planned
+    deployed: true
+    requirements: docs/requirements/mcp-interface.yaml
+    what: Remote Streamable HTTP MCP Server exposing full headless tool/resource parity and interactive MCP App UI resources.
+
+  - id: web-app
+    path: apps/web/
+    status: planned
+    deployed: true
+    requirements: docs/requirements/design-system.yaml
+    what: React + TypeScript + Vite telemetry console, theme switcher, and public /design-system interactive documentation page.
+
+  - id: mcp-ui
+    path: apps/mcp-ui/
+    status: planned
+    deployed: true
+    requirements: docs/requirements/mcp-interface.yaml
+    what: Lightweight interactive MCP App UI widgets built on packages/design-system for inline rendering inside AI chat clients.
+
+  - id: deploy
+    path: deploy/
+    status: planned
+    deployed: false
+    what: Docker Compose stack, reverse proxy, and Proxmox + Cloudflare Tunnel + GitHub Actions deployment assets.
+
+  - id: docs
+    path: docs/
+    status: active
+    deployed: false
+    requirements: docs/requirements/
+    what: Area map, shared conventions, ADRs, roadmap, and technology-independent behavioral requirements.
+
+  - id: scripts
+    path: scripts/
+    status: active
+    deployed: false
+    what: Local and CI verification scripts (run by .github/workflows/verify.yml).

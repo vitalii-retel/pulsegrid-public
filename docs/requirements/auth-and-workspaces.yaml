@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=./schema/requirement.schema.json
+schemaVersion: 1
+area: api-auth
+summary: Multi-tenant workspaces, session authentication, role-based access control, one-click seeded demo mode, and scoped hashed device API tokens.
+
+definitions:
+  workspace-role: One of OWNER (full control including keys/members), OPERATOR (manage devices, rules, incidents, commands), or VIEWER (read-only).
+  device-token: Scoped Bearer credential (prefix pg_dev_) whose plaintext is shown once at creation and stored exclusively as a cryptographic hash.
+
+requirements:
+  - id: REQ-auth-sessions-and-demo
+    title: Users authenticate via secure cookie sessions or enter an instant seeded demo workspace
+    kind: security
+    intent: Demonstrate production authentication hygiene while allowing portfolio visitors to explore live telemetry in one click.
+    status: draft
+    priority: critical
+    rules:
+      - id: secure-user-auth
+        rule: >-
+          Users can register, sign in, and sign out using password-hashed credentials and HttpOnly,
+          SameSite session/refresh cookies; invalid credentials return generic authentication errors
+          without leaking whether an account exists.
+        examples:
+          - given: A registered user submits valid credentials
+            when: Authentication succeeds
+            then: HttpOnly session cookies are set and protected workspace endpoints accept subsequent requests
+      - id: one-click-demo-workspace
+        rule: >-
+          A visitor can launch a pre-seeded Demo Workspace in one click containing realistic simulated
+          devices, historical telemetry, alert rules, and sample incidents without manual registration.
+        examples:
+          - given: An unauthenticated visitor opens the PulseGrid landing or login view
+            when: They activate "Launch Demo Workspace"
+            then: They enter the populated Fleet Overview immediately with live telemetry available
+    tests:
+      - id: TEST-auth-sessions-and-demo
+        rules:
+          - secure-user-auth
+          - one-click-demo-workspace
+
+  - id: REQ-auth-rbac-and-device-keys
+    title: Workspace isolation, RBAC enforcement, and hashed device API keys protect tenant data
+    kind: security
+    intent: Prevent cross-workspace data access and enforce least privilege across human users and connected hardware devices.
+    status: draft
+    priority: critical
+    rules:
+      - id: workspace-rbac-enforcement
+        rule: >-
+          All workspace queries and mutations verify membership and role: VIEWER cannot mutate devices,
+          rules, incidents, or commands; OPERATOR can manage fleet operations; OWNER can additionally
+          manage workspace settings and API tokens; cross-workspace resource IDs are rejected.
+        examples:
+          - given: A user with VIEWER role in Workspace A
+            when: They attempt to dispatch a device command or create an alert rule
+            then: The request is rejected with a forbidden error and no state changes occur
+      - id: hashed-device-api-keys
+        rule: >-
+          Device API keys are generated with a recognizable prefix, returned in plaintext only once on
+          creation, persisted only as a one-way cryptographic hash, and immediately rejected once revoked.
+        examples:
+          - given: A device API key has been revoked by an OWNER
+            when: A device submits telemetry using that revoked Bearer token
+            then: The ingestion endpoint rejects the request as unauthorized
+    tests:
+      - id: TEST-auth-rbac-and-device-keys
+        rules:
+          - workspace-rbac-enforcement
+          - hashed-device-api-keys
