@@ -5,6 +5,7 @@ import {
   type PGliteServerHandle,
 } from "../prisma/pglite-dev.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { SimulatorService } from "../simulator/simulator.service.js";
 
 export interface TestAppContext {
   app: INestApplication;
@@ -32,8 +33,10 @@ export async function createIntegrationTestApp(): Promise<TestAppContext> {
 
   await app.init();
   const prisma = app.get(PrismaService);
+  const simulator = app.get(SimulatorService);
 
   const resetDatabase = async () => {
+    simulator.onModuleDestroy();
     const db = prisma.client;
     await db.auditLog.deleteMany();
     await db.deviceCommand.deleteMany();

@@ -64,6 +64,11 @@ const DEMO_DEVICES: readonly SeedDeviceDef[] = [
         unit: "V",
         series: [3.31, 3.3, 3.29, 3.3, 3.28, 3.28, 3.27, 3.28],
       },
+      {
+        metric: "rssi_dbm",
+        unit: "dBm",
+        series: [-56, -57, -58, -57, -59, -58, -57, -58],
+      },
     ],
   },
   {
@@ -228,19 +233,30 @@ export class DemoSeedService {
         recordedAt: Date;
       }> = [];
 
-      const stepMs = 45 * 60 * 1000; // 8 points across ~6 hours
+      // Seed points spanning ~18h down to 1m ago so 15m, 1h, 6h, and 24h windows
+      // all show rich historical curves immediately upon launching Demo Workspace.
+      const offsetMinutes = [
+        1080, 720, 480, 320, 220, 140, 80, 45, 25, 12, 6, 2,
+      ];
       for (const def of DEMO_DEVICES) {
         const deviceId = deviceIdsBySlug.get(def.slug)!;
         for (const m of def.metrics) {
-          m.series.forEach((value, idx) => {
-            const offsetSteps = m.series.length - 1 - idx;
+          const baseSeries = m.series;
+          offsetMinutes.forEach((minsAgo, idx) => {
+            const ratio = idx / Math.max(1, offsetMinutes.length - 1);
+            const scaledIdx = ratio * (baseSeries.length - 1);
+            const lowIdx = Math.floor(scaledIdx);
+            const highIdx = Math.min(baseSeries.length - 1, lowIdx + 1);
+            const frac = scaledIdx - lowIdx;
+            const interpolated =
+              baseSeries[lowIdx]! * (1 - frac) + baseSeries[highIdx]! * frac;
             points.push({
               workspaceId: workspace.id,
               deviceId,
               metric: m.metric,
-              value,
+              value: Number(interpolated.toFixed(2)),
               unit: m.unit || null,
-              recordedAt: new Date(now - offsetSteps * stepMs),
+              recordedAt: new Date(now - minsAgo * 60 * 1000),
             });
           });
         }

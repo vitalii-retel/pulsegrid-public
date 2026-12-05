@@ -15,6 +15,13 @@ import {
   hasMinimumWorkspaceRole,
   RegisterSchema,
 } from "./auth.js";
+import {
+  normalizeTelemetryIngestPayload,
+  SimulatorScenarioTriggerSchema,
+  TelemetryIngestPayloadSchema,
+  TelemetryQuerySchema,
+  WorkspaceStreamEventSchema,
+} from "./telemetry.js";
 
 describe("@pulsegrid/shared domain contracts", () => {
   it("validates core domain enums", () => {
@@ -84,5 +91,39 @@ describe("@pulsegrid/shared domain contracts", () => {
     });
     expect(keyReq.expiresInDays).toBe(90);
     expect(DEVICE_API_KEY_PREFIX).toBe("pg_dev_");
+  });
+
+  it("validates telemetry ingest union, time-range query, simulator scenario, and SSE stream schemas", () => {
+    const mapPayload = TelemetryIngestPayloadSchema.parse({
+      metrics: { temperature_c: 76.2, voltage_v: 3.29 },
+      units: { temperature_c: "°C", voltage_v: "V" },
+    });
+    const normalized = normalizeTelemetryIngestPayload(mapPayload);
+    expect(normalized).toHaveLength(2);
+    expect(normalized[0]).toMatchObject({
+      metric: "temperature_c",
+      value: 76.2,
+      unit: "°C",
+    });
+
+    const query = TelemetryQuerySchema.parse({
+      window: "6h",
+      location: "Homelab Rack A",
+      limit: "250",
+    });
+    expect(query.limit).toBe(250);
+
+    const scenario = SimulatorScenarioTriggerSchema.parse({
+      scenario: "thermal_spike",
+      deviceSlug: "esp32-lab-02",
+    });
+    expect(scenario.scenario).toBe("thermal_spike");
+
+    const evt = WorkspaceStreamEventSchema.parse({
+      type: "connected",
+      workspaceId: "ws_123",
+      timestamp: "2026-12-05T16:00:00.000Z",
+    });
+    expect(evt.type).toBe("connected");
   });
 });

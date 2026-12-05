@@ -3,9 +3,17 @@ import type {
   CreateDeviceApiKeyInput,
   DeviceApiKeyCreated,
   DeviceApiKeyMetadata,
+  DeviceContextResponse,
   DeviceDetail,
+  IncidentSummary,
   LoginInput,
   RegisterInput,
+  SimulatorScenarioResult,
+  SimulatorScenarioTriggerInput,
+  SimulatorStartInput,
+  SimulatorStatus,
+  TelemetryQueryInput,
+  TelemetryQueryResponse,
   WorkspaceOverview,
 } from "@pulsegrid/shared";
 
@@ -82,6 +90,19 @@ async function requestJson<T>(
   return (await response.json()) as T;
 }
 
+function buildTelemetryQueryString(query: TelemetryQueryInput): string {
+  const params = new URLSearchParams();
+  if (query.window) params.set("window", query.window);
+  if (query.from) params.set("from", query.from);
+  if (query.to) params.set("to", query.to);
+  if (query.deviceId) params.set("deviceId", query.deviceId);
+  if (query.location) params.set("location", query.location);
+  if (query.metric) params.set("metric", query.metric);
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
 export const pulseGridApi = {
   getSession(): Promise<AuthSessionResponse> {
     return requestJson<AuthSessionResponse>("/api/v1/auth/me", {}, false);
@@ -136,6 +157,83 @@ export const pulseGridApi = {
   listDevices(workspaceId: string): Promise<DeviceDetail[]> {
     return requestJson<DeviceDetail[]>(
       `/api/v1/workspaces/${workspaceId}/devices`,
+    );
+  },
+
+  getDeviceContext(
+    workspaceId: string,
+    deviceId: string,
+  ): Promise<DeviceContextResponse> {
+    return requestJson<DeviceContextResponse>(
+      `/api/v1/workspaces/${workspaceId}/devices/${deviceId}/context`,
+    );
+  },
+
+  queryTelemetry(
+    workspaceId: string,
+    query: TelemetryQueryInput = {},
+  ): Promise<TelemetryQueryResponse> {
+    const qs = buildTelemetryQueryString(query);
+    return requestJson<TelemetryQueryResponse>(
+      `/api/v1/workspaces/${workspaceId}/telemetry${qs}`,
+    );
+  },
+
+  queryDeviceTelemetry(
+    workspaceId: string,
+    deviceId: string,
+    query: Omit<TelemetryQueryInput, "deviceId"> = {},
+  ): Promise<TelemetryQueryResponse> {
+    const qs = buildTelemetryQueryString(query);
+    return requestJson<TelemetryQueryResponse>(
+      `/api/v1/workspaces/${workspaceId}/devices/${deviceId}/telemetry${qs}`,
+    );
+  },
+
+  listIncidents(workspaceId: string): Promise<IncidentSummary[]> {
+    return requestJson<IncidentSummary[]>(
+      `/api/v1/workspaces/${workspaceId}/incidents`,
+    );
+  },
+
+  getSimulatorStatus(workspaceId: string): Promise<SimulatorStatus> {
+    return requestJson<SimulatorStatus>(
+      `/api/v1/workspaces/${workspaceId}/simulator/status`,
+    );
+  },
+
+  startSimulator(
+    workspaceId: string,
+    input: SimulatorStartInput = {},
+  ): Promise<SimulatorStatus> {
+    return requestJson<SimulatorStatus>(
+      `/api/v1/workspaces/${workspaceId}/simulator/start`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  stopSimulator(workspaceId: string): Promise<SimulatorStatus> {
+    return requestJson<SimulatorStatus>(
+      `/api/v1/workspaces/${workspaceId}/simulator/stop`,
+      {
+        method: "POST",
+      },
+    );
+  },
+
+  triggerSimulatorScenario(
+    workspaceId: string,
+    input: SimulatorScenarioTriggerInput,
+  ): Promise<SimulatorScenarioResult> {
+    return requestJson<SimulatorScenarioResult>(
+      `/api/v1/workspaces/${workspaceId}/simulator/scenario`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
     );
   },
 

@@ -24,7 +24,7 @@ areas:
 
   - id: api-core
     path: apps/api/
-    status: planned
+    status: active
     deployed: true
     requirements: docs/requirements/fleet-and-telemetry.yaml
     what: NestJS modular backend with Prisma/PostgreSQL, Auth/RBAC, Fleet, Telemetry Ingestion, Simulator, Alert Rules, Commands, and SSE.

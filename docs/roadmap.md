@@ -19,12 +19,12 @@ Incremental vertical slices designed so every phase ends in a runnable, verified
 - Add scoped, hashed device API key creation & revocation (`pg_dev_*`).
 - Unit + integration tests mapped to `auth-and-workspaces.verification.yaml`.
 
-## Phase 3 — Fleet, HTTPS Telemetry Ingestion, Simulator & Live Dashboard *(Next)*
+## Phase 3 — Fleet, HTTPS Telemetry Ingestion, Simulator & Live Dashboard *(Completed)*
 - Implement protocol-agnostic `TelemetryIngestionService` + `POST /api/v1/ingest/telemetry` authenticated by device API keys.
 - Build server-side **Telemetry Simulator** (start/stop, scenario triggers like thermal spike or signal drop) so visitors immediately experience live data.
 - Implement SSE live stream (`/api/v1/stream`) and React Fleet Overview + Device Detail pages with zoomable time-range charts.
 
-## Phase 4 — Alert Rules, Incidents & Remote Command Queue
+## Phase 4 — Alert Rules, Incidents & Remote Command Queue *(Next)*
 - Threshold alert rule CRUD & automatic evaluation on incoming telemetry.
 - Incident lifecycle (`OPEN → ACKNOWLEDGED → RESOLVED`) with immutable audit trail.
 - Remote Command Queue state machine (`QUEUED → ACKED → EXECUTED / FAILED`) with piggybacked delivery on telemetry POST responses and dedicated poll/ack endpoints.

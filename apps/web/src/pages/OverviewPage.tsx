@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   Alert,
@@ -21,11 +21,29 @@ import type {
   DeviceApiKeyMetadata,
   DeviceDetail,
   DeviceStatus,
+  IncidentSummary,
+  SimulatorStatus,
+  TelemetryQueryResponse,
+  TelemetryWindow,
   WorkspaceOverview,
+  WorkspaceStreamEvent,
   WorkspaceSummary,
 } from "@pulsegrid/shared";
 import { useAuth } from "../auth/AuthContext.js";
+import { SecretKeyBanner } from "../components/SecretKeyBanner.js";
+import { SimulatorPanel } from "../components/SimulatorPanel.js";
+import {
+  TelemetryChart,
+  type ZoomRange,
+} from "../components/TelemetryChart.js";
+import { useWorkspaceStream } from "../hooks/useWorkspaceStream.js";
 import { ApiError, pulseGridApi } from "../lib/api.js";
+import {
+  deviceBadgeTone,
+  deviceDotTone,
+  formatRelativeTime,
+  mergeTelemetryPoints,
+} from "../lib/telemetry-utils.js";
 
 interface PreviewNode {
   id: string;
@@ -47,36 +65,6 @@ function formatTrendDelta(series: readonly number[], unit: string): string {
   const arrow = delta > 0 ? "↑" : delta < 0 ? "↓" : "→";
   const sign = delta > 0 ? "+" : "";
   return `${arrow} ${sign}${delta.toFixed(1)}${unit}`;
-}
-
-function deviceBadgeTone(
-  status: DeviceStatus,
-): "ok" | "warn" | "error" | "neutral" {
-  switch (status) {
-    case "ONLINE":
-      return "ok";
-    case "DEGRADED":
-      return "warn";
-    case "OFFLINE":
-      return "error";
-    case "MAINTENANCE":
-      return "neutral";
-  }
-}
-
-function deviceDotTone(
-  status: DeviceStatus,
-): "ok" | "warn" | "error" | "offline" {
-  switch (status) {
-    case "ONLINE":
-      return "ok";
-    case "DEGRADED":
-      return "warn";
-    case "OFFLINE":
-      return "error";
-    case "MAINTENANCE":
-      return "offline";
-  }
 }
 
 const PREVIEW_NODES: readonly PreviewNode[] = [
@@ -264,13 +252,7 @@ function DeviceKeysSection({
           </div>
 
           {newlyCreatedKey ? (
-            <div className="secret-banner">
-              <Alert
-                tone="warn"
-                title="Copy this device API key now — it will never be shown again"
-                description={newlyCreatedKey.plaintextKey}
-              />
-            </div>
+            <SecretKeyBanner plaintextKey={newlyCreatedKey.plaintextKey} />
           ) : null}
 
           <div className="key-list">
@@ -324,8 +306,23 @@ function AuthenticatedWorkspaceView({
 }) {
   const [overview, setOverview] = useState<WorkspaceOverview | null>(null);
   const [devices, setDevices] = useState<DeviceDetail[]>([]);
+  const [incidents, setIncidents] = useState<IncidentSummary[]>([]);
+  const [simulator, setSimulator] = useState<SimulatorStatus | null>(null);
+  const [telemetry, setTelemetry] = useState<TelemetryQueryResponse | null>(
+    null,
+  );
+  const [windowRange, setWindowRange] = useState<TelemetryWindow>("6h");
+  const [zoomRange, setZoomRange] = useState<ZoomRange | null>(null);
+  const [selectedZone, setSelectedZone] = useState<string>("__all__");
+  const [selectedMetric, setSelectedMetric] = useState<string>("__all__");
+  const [loadedTelemetryKey, setLoadedTelemetryKey] = useState<string | null>(
+    null,
+  );
   const [loadingWorkspace, setLoadingWorkspace] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+
+  const telemetryKey = `${activeWorkspace.id}:${windowRange}:${zoomRange?.from ?? ""}:${zoomRange?.to ?? ""}:${selectedZone}:${selectedMetric}`;
+  const telemetryLoading = loadedTelemetryKey !== telemetryKey;
 
   useEffect(() => {
     let cancelled = false;
@@ -333,11 +330,15 @@ function AuthenticatedWorkspaceView({
     Promise.all([
       pulseGridApi.getWorkspaceOverview(activeWorkspace.id),
       pulseGridApi.listDevices(activeWorkspace.id),
+      pulseGridApi.getSimulatorStatus(activeWorkspace.id).catch(() => null),
+      pulseGridApi.listIncidents(activeWorkspace.id).catch(() => []),
     ])
-      .then(([wsOverview, wsDevices]) => {
+      .then(([wsOverview, wsDevices, simStatus, wsIncidents]) => {
         if (cancelled) return;
         setOverview(wsOverview);
         setDevices(wsDevices);
+        if (simStatus) setSimulator(simStatus);
+        setIncidents(wsIncidents);
         setWorkspaceError(null);
       })
       .catch((err) => {
@@ -359,46 +360,241 @@ function AuthenticatedWorkspaceView({
     };
   }, [activeWorkspace.id]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    pulseGridApi
+      .queryTelemetry(activeWorkspace.id, {
+        ...(zoomRange
+          ? { from: zoomRange.from, to: zoomRange.to }
+          : { window: windowRange }),
+        ...(selectedZone !== "__all__" ? { location: selectedZone } : {}),
+        ...(selectedMetric !== "__all__" ? { metric: selectedMetric } : {}),
+      })
+      .then((res) => {
+        if (!cancelled) setTelemetry(res);
+      })
+      .catch(() => {
+        // Degrade gracefully when telemetry query is unavailable
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedTelemetryKey(telemetryKey);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeWorkspace.id,
+    windowRange,
+    zoomRange,
+    selectedZone,
+    selectedMetric,
+    telemetryKey,
+  ]);
+
+  const handleStreamEvent = useCallback(
+    (event: WorkspaceStreamEvent) => {
+      if (event.type === "simulator.updated") {
+        setSimulator(event.simulator);
+        return;
+      }
+
+      if (event.type === "telemetry.ingested") {
+        setDevices((prev) =>
+          prev.map((d) =>
+            d.id === event.deviceId
+              ? {
+                  ...d,
+                  status: event.deviceStatus,
+                  lastSeenAt: event.lastSeenAt,
+                }
+              : d,
+          ),
+        );
+
+        setOverview((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            counts: {
+              ...prev.counts,
+              telemetryPoints:
+                prev.counts.telemetryPoints + event.points.length,
+            },
+          };
+        });
+
+        if (!zoomRange) {
+          setTelemetry((prev) =>
+            mergeTelemetryPoints(prev, event.points, {
+              location: selectedZone !== "__all__" ? selectedZone : undefined,
+              metric: selectedMetric !== "__all__" ? selectedMetric : undefined,
+            }),
+          );
+        }
+        return;
+      }
+
+      if (event.type === "incident.updated") {
+        setIncidents((prev) => {
+          const exists = prev.some((inc) => inc.id === event.incident.id);
+          const next = exists
+            ? prev.map((inc) =>
+                inc.id === event.incident.id ? event.incident : inc,
+              )
+            : [event.incident, ...prev].slice(0, 30);
+
+          const openCount = next.filter(
+            (i) => i.status === "OPEN" || i.status === "ACKNOWLEDGED",
+          ).length;
+          setOverview((ov) =>
+            ov
+              ? {
+                  ...ov,
+                  counts: {
+                    ...ov.counts,
+                    openIncidents: openCount,
+                  },
+                }
+              : ov,
+          );
+          return next;
+        });
+        return;
+      }
+
+      if (event.type === "device.updated") {
+        setDevices((prev) => {
+          const next = prev.map((d) =>
+            d.id === event.device.id ? event.device : d,
+          );
+          const onlineCount = next.filter((d) => d.status === "ONLINE").length;
+          setOverview((ov) =>
+            ov
+              ? {
+                  ...ov,
+                  counts: {
+                    ...ov.counts,
+                    onlineDevices: onlineCount,
+                  },
+                }
+              : ov,
+          );
+          return next;
+        });
+      }
+    },
+    [zoomRange, selectedZone, selectedMetric],
+  );
+
+  const { connectionState } = useWorkspaceStream(
+    activeWorkspace.id,
+    handleStreamEvent,
+  );
+
+  const zones = useMemo(() => {
+    const unique = new Set<string>();
+    for (const d of devices) {
+      if (d.location) unique.add(d.location);
+    }
+    return Array.from(unique).sort();
+  }, [devices]);
+
+  const metrics = useMemo(() => {
+    const unique = new Set<string>();
+    for (const s of telemetry?.series ?? []) {
+      unique.add(s.metric);
+    }
+    return Array.from(unique).sort();
+  }, [telemetry]);
+
+  // Primary series per device for sparklines on fleet cards
+  const primarySeriesByDevice = useMemo(() => {
+    const map = new Map<
+      string,
+      { metric: string; unit: string; values: number[]; latest: number }
+    >();
+    for (const s of telemetry?.series ?? []) {
+      if (!map.has(s.deviceId)) {
+        map.set(s.deviceId, {
+          metric: s.metric,
+          unit: s.unit ?? "",
+          values: s.points.map((p) => p.value),
+          latest: s.stats.latest,
+        });
+      }
+    }
+    return map;
+  }, [telemetry]);
+
+  const activeIncidents = useMemo(
+    () =>
+      incidents.filter(
+        (inc) => inc.status === "OPEN" || inc.status === "ACKNOWLEDGED",
+      ),
+    [incidents],
+  );
+
   return (
     <div className="page-stack">
       <Card variant="elevated">
         <CardContent>
           <div className="hero-card">
-            <div>
-              <div className="hero-eyebrow">
-                {activeWorkspace.isDemo ? (
-                  <Badge tone="accent" dot>
-                    Seeded Demo Workspace
-                  </Badge>
-                ) : (
-                  <Badge tone="ok" dot>
-                    Authenticated Workspace
-                  </Badge>
-                )}
-                <Badge tone="neutral">{activeWorkspace.role}</Badge>
+            <div className="hero-card__top">
+              <div>
+                <div className="hero-eyebrow">
+                  {activeWorkspace.isDemo ? (
+                    <Badge tone="accent" dot>
+                      Seeded Demo Workspace
+                    </Badge>
+                  ) : (
+                    <Badge tone="ok" dot>
+                      Authenticated Workspace
+                    </Badge>
+                  )}
+                  <Badge tone="neutral">{activeWorkspace.role}</Badge>
+                  <StatusDot
+                    status={
+                      connectionState === "live"
+                        ? "ok"
+                        : connectionState === "reconnecting"
+                          ? "warn"
+                          : "offline"
+                    }
+                    label={
+                      connectionState === "live"
+                        ? "SSE Live Stream"
+                        : connectionState === "reconnecting"
+                          ? "Reconnecting Stream"
+                          : "Stream Idle"
+                    }
+                    pulse={connectionState === "live"}
+                  />
+                </div>
+                <h1 className="hero-title">{activeWorkspace.name}</h1>
+                <p className="hero-subtitle">
+                  Workspace slug{" "}
+                  <code className="pg-mono">{activeWorkspace.slug}</code>. Live
+                  telemetry ingestion, built-in fault simulator, and real-time
+                  SSE updates scoped strictly to this workspace.
+                </p>
               </div>
-              <h1 className="hero-title">{activeWorkspace.name}</h1>
-              <p className="hero-subtitle">
-                Workspace slug{" "}
-                <code className="pg-mono">{activeWorkspace.slug}</code>.
-                Protected by HttpOnly cookie auth, rotating refresh tokens,
-                workspace RBAC, and hashed <code>pg_dev_*</code> device keys.
-              </p>
-            </div>
 
-            {workspaces.length > 1 ? (
-              <div className="workspace-switcher">
-                <Select
-                  label="Active Workspace"
-                  value={activeWorkspace.id}
-                  onChange={(e) => onSelectWorkspace(e.target.value)}
-                  options={workspaces.map((ws) => ({
-                    value: ws.id,
-                    label: `${ws.name} (${ws.role})`,
-                  }))}
-                />
-              </div>
-            ) : null}
+              {workspaces.length > 1 ? (
+                <div className="workspace-switcher">
+                  <Select
+                    label="Active Workspace"
+                    value={activeWorkspace.id}
+                    onChange={(e) => onSelectWorkspace(e.target.value)}
+                    options={workspaces.map((ws) => ({
+                      value: ws.id,
+                      label: `${ws.name} (${ws.role})`,
+                    }))}
+                  />
+                </div>
+              ) : null}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -452,13 +648,93 @@ function AuthenticatedWorkspaceView({
                 <div className="stat-value pg-mono">
                   {overview.counts.telemetryPoints}
                 </div>
-                <div className="stat-sub">Historical readings</div>
+                <div className="stat-sub">Persisted readings</div>
               </CardContent>
             </Card>
           </div>
         </section>
       ) : null}
 
+      {/* Built-In Telemetry Simulator Controls */}
+      <section className="section-block" aria-labelledby="simulator-heading">
+        <h2 id="simulator-heading" className="section-title">
+          Live Telemetry Simulator
+        </h2>
+        <SimulatorPanel
+          workspaceId={activeWorkspace.id}
+          role={activeWorkspace.role}
+          devices={devices}
+          simulator={simulator}
+          onSimulatorChange={setSimulator}
+        />
+      </section>
+
+      {/* Interactive Fleet Time-Range Chart */}
+      <section className="section-block" aria-labelledby="fleet-chart-heading">
+        <div className="section-header">
+          <div>
+            <h2 id="fleet-chart-heading" className="section-title">
+              Fleet Telemetry Explorer
+            </h2>
+            <p className="section-desc">
+              Query historical time windows across devices or zones and stream
+              live incoming points without page reloads.
+            </p>
+          </div>
+
+          <div className="fleet-chart-filters">
+            {zones.length > 0 ? (
+              <Select
+                label="Zone / Location"
+                value={selectedZone}
+                onChange={(e) => setSelectedZone(e.target.value)}
+                options={[
+                  { value: "__all__", label: "All Zones" },
+                  ...zones.map((z) => ({ value: z, label: z })),
+                ]}
+              />
+            ) : null}
+            {metrics.length > 0 ? (
+              <Select
+                label="Metric"
+                value={selectedMetric}
+                onChange={(e) => setSelectedMetric(e.target.value)}
+                options={[
+                  { value: "__all__", label: "All Metrics" },
+                  ...metrics.map((m) => ({ value: m, label: m })),
+                ]}
+              />
+            ) : null}
+          </div>
+        </div>
+
+        <Card>
+          <CardContent>
+            <TelemetryChart
+              title={
+                selectedZone === "__all__"
+                  ? "Workspace Fleet Telemetry"
+                  : `Zone: ${selectedZone}`
+              }
+              subtitle={
+                selectedMetric === "__all__"
+                  ? "All active metric streams"
+                  : `Filtered metric: ${selectedMetric}`
+              }
+              series={telemetry?.series ?? []}
+              window={windowRange}
+              onWindowChange={setWindowRange}
+              zoomRange={zoomRange}
+              onZoomRangeChange={setZoomRange}
+              fromIso={telemetry?.from ?? null}
+              toIso={telemetry?.to ?? null}
+              loading={telemetryLoading}
+            />
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Fleet Devices Grid */}
       <section
         className="section-block"
         aria-labelledby="fleet-devices-heading"
@@ -471,7 +747,7 @@ function AuthenticatedWorkspaceView({
             <p className="section-desc">
               {loadingWorkspace
                 ? "Loading workspace devices..."
-                : `${devices.length} device${devices.length === 1 ? "" : "s"} registered in ${activeWorkspace.name}.`}
+                : `${devices.length} device${devices.length === 1 ? "" : "s"} registered in ${activeWorkspace.name}. Select any device for detailed zoomable charts.`}
             </p>
           </div>
         </div>
@@ -487,36 +763,138 @@ function AuthenticatedWorkspaceView({
           </Card>
         ) : (
           <div className="grid-3">
-            {devices.map((device) => (
-              <Card key={device.id}>
-                <CardHeader
-                  action={
-                    <Badge tone={deviceBadgeTone(device.status)} size="sm">
-                      {device.status}
-                    </Badge>
-                  }
-                >
-                  <CardTitle>{device.name}</CardTitle>
-                  <CardDescription>{device.kind}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <StatusDot
-                    status={deviceDotTone(device.status)}
-                    label={device.location ?? "No location assigned"}
-                    pulse={device.status === "ONLINE"}
-                  />
-                </CardContent>
-                <CardFooter>
-                  <span className="telemetry-meta pg-mono">{device.slug}</span>
-                  <span className="telemetry-meta">
-                    {device.lastSeenAt ? "Seen recently" : "Never seen"}
-                  </span>
-                </CardFooter>
-              </Card>
-            ))}
+            {devices.map((device) => {
+              const primary = primarySeriesByDevice.get(device.id);
+              const sparkTone =
+                device.status === "ONLINE"
+                  ? "ok"
+                  : device.status === "DEGRADED"
+                    ? "warn"
+                    : "error";
+              return (
+                <Card key={device.id}>
+                  <CardHeader
+                    action={
+                      <Badge tone={deviceBadgeTone(device.status)} size="sm">
+                        {device.status}
+                      </Badge>
+                    }
+                  >
+                    <CardTitle>
+                      <Link
+                        to={`/devices/${device.id}`}
+                        className="device-card-link"
+                      >
+                        {device.name}
+                      </Link>
+                    </CardTitle>
+                    <CardDescription>{device.kind}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {primary ? (
+                      <>
+                        <div className="telemetry-metric">
+                          <span className="telemetry-value">
+                            {primary.latest.toFixed(1)}
+                            <span className="telemetry-unit">
+                              {primary.unit}
+                            </span>
+                          </span>
+                          <StatusDot
+                            status={deviceDotTone(device.status)}
+                            label={primary.metric}
+                            pulse={device.status === "ONLINE"}
+                          />
+                        </div>
+                        <Sparkline
+                          data={primary.values}
+                          tone={sparkTone}
+                          ariaLabel={`${device.name} ${primary.metric} trend`}
+                        />
+                      </>
+                    ) : (
+                      <StatusDot
+                        status={deviceDotTone(device.status)}
+                        label={device.location ?? "No location assigned"}
+                        pulse={device.status === "ONLINE"}
+                      />
+                    )}
+                  </CardContent>
+                  <CardFooter>
+                    <span className="telemetry-meta pg-mono">
+                      {device.location ?? device.slug} ·{" "}
+                      {formatRelativeTime(device.lastSeenAt)}
+                    </span>
+                    <Link
+                      to={`/devices/${device.id}`}
+                      className="device-inspect-link"
+                    >
+                      Inspect →
+                    </Link>
+                  </CardFooter>
+                </Card>
+              );
+            })}
           </div>
         )}
       </section>
+
+      {/* Active Incidents Feed */}
+      {activeIncidents.length > 0 ? (
+        <section
+          className="section-block"
+          aria-labelledby="fleet-incidents-heading"
+        >
+          <div className="section-header">
+            <div>
+              <h2 id="fleet-incidents-heading" className="section-title">
+                Active Alerts &amp; Incidents
+              </h2>
+              <p className="section-desc">
+                Automatically evaluated on incoming device and simulator
+                telemetry and broadcast live via SSE.
+              </p>
+            </div>
+          </div>
+          <Card>
+            <CardContent>
+              <div className="key-list" style={{ marginTop: 0 }}>
+                {activeIncidents.map((inc) => (
+                  <div key={inc.id} className="key-row">
+                    <div>
+                      <div className="key-row__title">{inc.title}</div>
+                      <div className="key-row__meta pg-mono">
+                        {inc.deviceName ?? inc.deviceId} · Observed{" "}
+                        {inc.observedValue} · {formatRelativeTime(inc.openedAt)}
+                      </div>
+                    </div>
+                    <div className="key-row__actions">
+                      <Badge
+                        tone={inc.severity === "CRITICAL" ? "error" : "warn"}
+                        size="sm"
+                      >
+                        {inc.severity}
+                      </Badge>
+                      <Badge
+                        tone={inc.status === "OPEN" ? "error" : "warn"}
+                        size="sm"
+                      >
+                        {inc.status}
+                      </Badge>
+                      <Link
+                        to={`/devices/${inc.deviceId}`}
+                        className="pg-btn pg-btn--ghost pg-btn--sm"
+                      >
+                        View Device
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      ) : null}
 
       {activeWorkspace.role === "OWNER" && devices.length > 0 ? (
         <DeviceKeysSection
@@ -581,7 +959,7 @@ export function OverviewPage() {
             <div>
               <div className="hero-eyebrow">
                 <Badge tone="accent" dot>
-                  Phase 2 Auth &amp; Demo Ready
+                  Live Telemetry &amp; Simulator Ready
                 </Badge>
                 <Badge tone="neutral">Public Preview</Badge>
               </div>
@@ -589,9 +967,10 @@ export function OverviewPage() {
                 IoT, Edge &amp; Homelab Telemetry Console
               </h1>
               <p className="hero-subtitle">
-                Explore the pre-seeded Homelab Demo Fleet in one click, sign in
-                with HttpOnly rotating session cookies, or inspect the public{" "}
-                <code>/design-system</code> token showcase.
+                Explore the pre-seeded Homelab Demo Fleet in one click with a
+                live server-side telemetry simulator, real-time SSE streams, and
+                zoomable time-range charts, or inspect the public{" "}
+                <code>/design-system</code> showcase.
               </p>
             </div>
 
