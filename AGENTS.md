@@ -15,7 +15,9 @@ PulseGrid is a full-stack IoT, Edge & Homelab Telemetry and Command Console buil
 - **Clarify first:** State assumptions before coding. Ask when product or architectural intent is ambiguous.
 - **Read context by area, not the whole repo:** Start from `docs/areas.yaml` → read the relevant `docs/requirements/*.yaml`, `docs/conventions/`, and `docs/adr/` files for the area you are touching.
 - **Keep it simple & surgical:** Implement the smallest clean vertical slice that satisfies the requirement. Avoid speculative abstractions or unrelated refactors.
+- **Always use latest stable dependencies:** Never guess package versions from memory. Query the registry (`npm view <pkg> version` or `npm install <pkg>@latest`) and use the latest compatible stable release for every dependency unless a documented peer-dependency or compatibility constraint requires holding a package back (see `docs/conventions/tooling-and-ci.md`).
 - **Verify before finishing:** Always run `./scripts/verify.sh` (and browser/API checks for UI or runtime changes) before declaring work done.
+- **Ship via Pull Request by default:** Whenever committing or shipping changes, follow the `pr-ship` skill (`.agents/skills/pr-ship/SKILL.md`): create a feature branch, commit, push, open a PR, wait for verification pipelines, merge with a merge commit (`--merge --delete-branch`), switch back to `main`, and pull latest. Never commit directly to `main` unless the user explicitly asks to.
 
 ---
 
@@ -53,3 +55,4 @@ When adding or changing a feature:
 4. Implement cleanly across the affected vertical slice (`packages/shared` → `apps/api` → `apps/web` / `apps/mcp-ui`).
 5. Add automated tests and map every `TEST-*` ID in the area's `verification.yaml` before flipping a requirement to `approved`.
 6. Run `./scripts/verify.sh` and confirm zero errors.
+7. When committing/shipping, follow `.agents/skills/pr-ship/SKILL.md` (branch → commit → push → PR → wait for CI → merge commit + delete branch → sync `main`).

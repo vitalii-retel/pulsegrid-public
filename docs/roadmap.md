@@ -2,18 +2,18 @@
 
 Incremental vertical slices designed so every phase ends in a runnable, verified, deployable state.
 
-## Phase 0 — Foundation & AI-Ready Repository *(Current)*
+## Phase 0 — Foundation & AI-Ready Repository *(Completed)*
 - Repository layout, `AGENTS.md`, `README.md`, `docs/areas.yaml`.
 - Modular conventions (`docs/conventions/`), foundational ADRs (`docs/adr/`), JSON schemas, and initial draft YAML requirements (`docs/requirements/`).
 - Automated verification script (`scripts/verify.sh`, `scripts/check_requirements.py`) and GitHub Actions CI (`verify.yml`).
 
-## Phase 1 — Monorepo Bootstrap, Design System & `/design-system` Showcase
+## Phase 1 — Monorepo Bootstrap, Design System & `/design-system` Showcase *(Completed)*
 - Initialize npm workspaces (`packages/design-system`, `packages/shared`, `apps/web`, `apps/api`).
 - Build 3-layer CSS token architecture (`primitive → semantic → component`) with `light`, `dark`, and `system` theme support and `[data-theme]` extensibility.
 - Implement core accessible React UI primitives (Button, Badge, Card, Input, Select, StatusDot, Sparkline, Tabs, ThemeSwitch, Toast).
 - Ship the public `/design-system` showcase route in `apps/web` with live theme switcher, token swatches, and interactive component gallery.
 
-## Phase 2 — NestJS + Prisma Core, Auth & Seeded Demo Mode
+## Phase 2 — NestJS + Prisma Core, Auth & Seeded Demo Mode *(Next)*
 - Define initial Prisma schema (`Workspace`, `User`, `Membership`, `Session`, `Device`, `DeviceApiKey`, `TelemetryPoint`, `AlertRule`, `Incident`, `DeviceCommand`, `AuditLog`) with PostgreSQL migrations.
 - Implement HttpOnly cookie authentication (access/refresh rotation), workspace RBAC (`OWNER`, `OPERATOR`, `VIEWER`), and one-click seeded Demo Workspace login.
 - Add scoped, hashed device API key creation & revocation (`pg_dev_*`).

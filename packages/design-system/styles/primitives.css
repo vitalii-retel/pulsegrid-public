@@ -1,0 +1,118 @@
+/* ==========================================================================
+   Layer 1: Primitive Tokens (--pg-raw-*)
+   Raw palettes, typography scales, spacing, radii, shadows, and motion.
+   Never consume --pg-raw-* directly in application feature CSS.
+   ========================================================================== */
+
+:root {
+  /* Slate / Neutral scale */
+  --pg-raw-white: #ffffff;
+  --pg-raw-black: #030712;
+  --pg-raw-slate-50: #f6f8fb;
+  --pg-raw-slate-100: #eef2f7;
+  --pg-raw-slate-200: #dce3ec;
+  --pg-raw-slate-300: #c2cedc;
+  --pg-raw-slate-400: #8fa0b5;
+  --pg-raw-slate-500: #607289;
+  --pg-raw-slate-600: #46566c;
+  --pg-raw-slate-700: #2f3d52;
+  --pg-raw-slate-800: #1b2535;
+  --pg-raw-slate-850: #131b28;
+  --pg-raw-slate-900: #0e1520;
+  --pg-raw-slate-950: #080c13;
+
+  /* Cyan / Telemetry Accent scale */
+  --pg-raw-cyan-50: #ecfeff;
+  --pg-raw-cyan-100: #cffafe;
+  --pg-raw-cyan-200: #a5f3fc;
+  --pg-raw-cyan-300: #67e8f9;
+  --pg-raw-cyan-400: #22d3ee;
+  --pg-raw-cyan-500: #06b6d4;
+  --pg-raw-cyan-600: #0891b2;
+  --pg-raw-cyan-700: #0e7490;
+  --pg-raw-cyan-800: #155e75;
+  --pg-raw-cyan-950: #062835;
+
+  /* Emerald / Healthy status scale */
+  --pg-raw-emerald-50: #ecfdf5;
+  --pg-raw-emerald-100: #d1fae5;
+  --pg-raw-emerald-300: #6ee7b7;
+  --pg-raw-emerald-400: #34d399;
+  --pg-raw-emerald-600: #059669;
+  --pg-raw-emerald-700: #047857;
+  --pg-raw-emerald-950: #052e22;
+
+  /* Amber / Warning status scale */
+  --pg-raw-amber-50: #fffbeb;
+  --pg-raw-amber-100: #fef3c7;
+  --pg-raw-amber-300: #fcd34d;
+  --pg-raw-amber-400: #fbbf24;
+  --pg-raw-amber-600: #d97706;
+  --pg-raw-amber-700: #b45309;
+  --pg-raw-amber-950: #331e04;
+
+  /* Rose / Critical status scale */
+  --pg-raw-rose-50: #fff1f2;
+  --pg-raw-rose-100: #ffe4e6;
+  --pg-raw-rose-300: #fda4af;
+  --pg-raw-rose-400: #fb7185;
+  --pg-raw-rose-500: #f43f5e;
+  --pg-raw-rose-600: #e11d48;
+  --pg-raw-rose-700: #be123c;
+  --pg-raw-rose-800: #9f1239;
+  --pg-raw-rose-950: #3a0916;
+
+  /* Typography */
+  --pg-raw-font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --pg-raw-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --pg-raw-text-xs: 0.75rem;
+  --pg-raw-text-sm: 0.875rem;
+  --pg-raw-text-md: 1rem;
+  --pg-raw-text-lg: 1.125rem;
+  --pg-raw-text-xl: 1.375rem;
+  --pg-raw-text-2xl: 1.75rem;
+  --pg-raw-text-3xl: 2.25rem;
+
+  --pg-raw-leading-tight: 1.2;
+  --pg-raw-leading-snug: 1.35;
+  --pg-raw-leading-normal: 1.55;
+
+  /* Spacing scale (4px base grid) */
+  --pg-raw-space-1: 0.25rem;
+  --pg-raw-space-2: 0.5rem;
+  --pg-raw-space-3: 0.75rem;
+  --pg-raw-space-4: 1rem;
+  --pg-raw-space-5: 1.25rem;
+  --pg-raw-space-6: 1.5rem;
+  --pg-raw-space-8: 2rem;
+  --pg-raw-space-10: 2.5rem;
+  --pg-raw-space-12: 3rem;
+
+  /* Border Radii */
+  --pg-raw-radius-xs: 0.25rem;
+  --pg-raw-radius-sm: 0.375rem;
+  --pg-raw-radius-md: 0.5rem;
+  --pg-raw-radius-lg: 0.75rem;
+  --pg-raw-radius-xl: 1rem;
+  --pg-raw-radius-full: 9999px;
+
+  /* Shadows */
+  --pg-raw-shadow-sm-light: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 1px rgba(15, 23, 42, 0.04);
+  --pg-raw-shadow-md-light: 0 6px 18px -4px rgba(15, 23, 42, 0.1), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+  --pg-raw-shadow-lg-light: 0 16px 32px -8px rgba(15, 23, 42, 0.14), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+
+  --pg-raw-shadow-sm-dark: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --pg-raw-shadow-md-dark: 0 10px 24px -6px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --pg-raw-shadow-lg-dark: 0 20px 40px -10px rgba(0, 0, 0, 0.7), 0 6px 16px rgba(0, 0, 0, 0.45);
+
+  /* Icon sizing */
+  --pg-raw-icon-sm: 0.9375rem;
+  --pg-raw-icon-md: 1.125rem;
+  --pg-raw-icon-lg: 1.375rem;
+
+  /* Motion */
+  --pg-raw-duration-fast: 140ms;
+  --pg-raw-duration-normal: 220ms;
+  --pg-raw-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+}

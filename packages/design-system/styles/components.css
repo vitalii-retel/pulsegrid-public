@@ -1,0 +1,74 @@
+/* ==========================================================================
+   Layer 3: Component Tokens
+   Scoped component-level tokens backed strictly by semantic tokens.
+   ========================================================================== */
+
+:root,
+[data-theme] {
+  /* Button */
+  --pg-btn-radius: var(--pg-radius-md);
+  --pg-btn-primary-bg: var(--pg-accent-primary);
+  --pg-btn-primary-bg-hover: var(--pg-accent-primary-hover);
+  --pg-btn-primary-fg: var(--pg-accent-fg);
+  --pg-btn-secondary-bg: var(--pg-bg-surface);
+  --pg-btn-secondary-bg-hover: var(--pg-bg-interactive);
+  --pg-btn-secondary-border: var(--pg-border-strong);
+  --pg-btn-secondary-fg: var(--pg-text-primary);
+  --pg-btn-ghost-bg-hover: var(--pg-bg-interactive);
+  --pg-btn-ghost-fg: var(--pg-text-secondary);
+  --pg-btn-danger-bg: var(--pg-status-error);
+  --pg-btn-danger-bg-hover: var(--pg-status-error-hover);
+  --pg-btn-danger-fg: var(--pg-text-inverse);
+
+  /* Card */
+  --pg-card-bg: var(--pg-bg-surface);
+  --pg-card-elevated-bg: var(--pg-bg-elevated);
+  --pg-card-border: var(--pg-border-subtle);
+  --pg-card-radius: var(--pg-radius-lg);
+  --pg-card-shadow: var(--pg-shadow-sm);
+
+  /* Badge */
+  --pg-badge-radius: var(--pg-radius-full);
+  --pg-badge-neutral-bg: var(--pg-bg-subtle);
+  --pg-badge-neutral-fg: var(--pg-text-secondary);
+  --pg-badge-neutral-border: var(--pg-border-subtle);
+  --pg-badge-accent-bg: var(--pg-accent-subtle);
+  --pg-badge-accent-fg: var(--pg-accent-primary);
+  --pg-badge-accent-border: var(--pg-accent-border);
+  --pg-badge-ok-bg: var(--pg-status-ok-bg);
+  --pg-badge-ok-fg: var(--pg-status-ok);
+  --pg-badge-ok-border: var(--pg-status-ok-border);
+  --pg-badge-warn-bg: var(--pg-status-warn-bg);
+  --pg-badge-warn-fg: var(--pg-status-warn);
+  --pg-badge-warn-border: var(--pg-status-warn-border);
+  --pg-badge-error-bg: var(--pg-status-error-bg);
+  --pg-badge-error-fg: var(--pg-status-error);
+  --pg-badge-error-border: var(--pg-status-error-border);
+
+  /* Form controls (Input / Select) */
+  --pg-input-bg: var(--pg-bg-surface);
+  --pg-input-border: var(--pg-border-strong);
+  --pg-input-border-hover: var(--pg-text-muted);
+  --pg-input-border-focus: var(--pg-focus-ring);
+  --pg-input-fg: var(--pg-text-primary);
+  --pg-input-placeholder: var(--pg-text-muted);
+  --pg-input-radius: var(--pg-radius-md);
+
+  /* Tabs */
+  --pg-tabs-list-bg: var(--pg-bg-subtle);
+  --pg-tabs-list-border: var(--pg-border-subtle);
+  --pg-tabs-active-bg: var(--pg-bg-surface);
+  --pg-tabs-active-fg: var(--pg-text-primary);
+  --pg-tabs-inactive-fg: var(--pg-text-muted);
+
+  /* Toast */
+  --pg-toast-bg: var(--pg-bg-elevated);
+  --pg-toast-border: var(--pg-border-strong);
+  --pg-toast-shadow: var(--pg-shadow-lg);
+  --pg-toast-radius: var(--pg-radius-lg);
+
+  /* Sparkline */
+  --pg-sparkline-stroke: var(--pg-accent-primary);
+  --pg-sparkline-grid: var(--pg-border-subtle);
+  --pg-sparkline-threshold: var(--pg-status-warn);
+}

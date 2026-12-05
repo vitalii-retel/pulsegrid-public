@@ -12,7 +12,7 @@ requirements:
     title: Theme engine supports light, dark, and system modes with clean extensibility for additional themes
     kind: ux
     intent: Allow users to switch themes seamlessly without flash-of-wrong-theme and let engineers add new themes without modifying UI components.
-    status: draft
+    status: approved
     priority: high
     rules:
       - id: light-dark-system-modes
@@ -43,7 +43,7 @@ requirements:
     title: Public /design-system page documents tokens, live theme switching, and interactive UI primitives
     kind: ux
     intent: Demonstrate design-system engineering directly in the deployed application and give engineers/AI agents a live visual reference.
-    status: draft
+    status: approved
     priority: high
     rules:
       - id: unauthenticated-access-and-specimens

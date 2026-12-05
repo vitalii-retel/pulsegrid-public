@@ -1,0 +1,137 @@
+/* ==========================================================================
+   Layer 2: Semantic Tokens (--pg-*)
+   Maps visual intent to primitive tokens per active [data-theme].
+   Adding a new theme only requires defining a [data-theme="<id>"] block here
+   (or in an extension stylesheet) and registering the theme ID.
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --pg-bg-canvas: var(--pg-raw-slate-50);
+  --pg-bg-surface: var(--pg-raw-white);
+  --pg-bg-elevated: var(--pg-raw-white);
+  --pg-bg-subtle: var(--pg-raw-slate-100);
+  --pg-bg-interactive: var(--pg-raw-slate-100);
+  --pg-bg-interactive-hover: var(--pg-raw-slate-200);
+
+  /* Borders */
+  --pg-border-subtle: var(--pg-raw-slate-200);
+  --pg-border-strong: var(--pg-raw-slate-300);
+
+  /* Text */
+  --pg-text-primary: var(--pg-raw-slate-900);
+  --pg-text-secondary: var(--pg-raw-slate-700);
+  --pg-text-muted: var(--pg-raw-slate-600);
+  --pg-text-inverse: var(--pg-raw-white);
+
+  /* Accent */
+  --pg-accent-primary: var(--pg-raw-cyan-700);
+  --pg-accent-primary-hover: var(--pg-raw-cyan-800);
+  --pg-accent-subtle: var(--pg-raw-cyan-50);
+  --pg-accent-border: var(--pg-raw-cyan-200);
+  --pg-accent-fg: var(--pg-raw-white);
+
+  /* Semantic Statuses */
+  --pg-status-ok: var(--pg-raw-emerald-700);
+  --pg-status-ok-bg: var(--pg-raw-emerald-50);
+  --pg-status-ok-border: var(--pg-raw-emerald-300);
+
+  --pg-status-warn: var(--pg-raw-amber-700);
+  --pg-status-warn-bg: var(--pg-raw-amber-50);
+  --pg-status-warn-border: var(--pg-raw-amber-300);
+
+  --pg-status-error: var(--pg-raw-rose-700);
+  --pg-status-error-hover: var(--pg-raw-rose-800);
+  --pg-status-error-bg: var(--pg-raw-rose-50);
+  --pg-status-error-border: var(--pg-raw-rose-300);
+
+  --pg-status-offline: var(--pg-raw-slate-500);
+
+  /* Focus & Elevation */
+  --pg-focus-ring: var(--pg-raw-cyan-600);
+  --pg-shadow-sm: var(--pg-raw-shadow-sm-light);
+  --pg-shadow-md: var(--pg-raw-shadow-md-light);
+  --pg-shadow-lg: var(--pg-raw-shadow-lg-light);
+
+  /* Shared structural tokens */
+  --pg-font-sans: var(--pg-raw-font-sans);
+  --pg-font-mono: var(--pg-raw-font-mono);
+  --pg-space-1: var(--pg-raw-space-1);
+  --pg-space-2: var(--pg-raw-space-2);
+  --pg-space-3: var(--pg-raw-space-3);
+  --pg-space-4: var(--pg-raw-space-4);
+  --pg-space-5: var(--pg-raw-space-5);
+  --pg-space-6: var(--pg-raw-space-6);
+  --pg-space-8: var(--pg-raw-space-8);
+  --pg-space-10: var(--pg-raw-space-10);
+  --pg-space-12: var(--pg-raw-space-12);
+
+  --pg-radius-xs: var(--pg-raw-radius-xs);
+  --pg-radius-sm: var(--pg-raw-radius-sm);
+  --pg-radius-md: var(--pg-raw-radius-md);
+  --pg-radius-lg: var(--pg-raw-radius-lg);
+  --pg-radius-xl: var(--pg-raw-radius-xl);
+  --pg-radius-full: var(--pg-raw-radius-full);
+
+  --pg-icon-sm: var(--pg-raw-icon-sm);
+  --pg-icon-md: var(--pg-raw-icon-md);
+  --pg-icon-lg: var(--pg-raw-icon-lg);
+
+  --pg-duration-fast: var(--pg-raw-duration-fast);
+  --pg-duration-normal: var(--pg-raw-duration-normal);
+  --pg-ease-standard: var(--pg-raw-ease-standard);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --pg-bg-canvas: var(--pg-raw-slate-950);
+  --pg-bg-surface: var(--pg-raw-slate-900);
+  --pg-bg-elevated: var(--pg-raw-slate-850);
+  --pg-bg-subtle: var(--pg-raw-slate-800);
+  --pg-bg-interactive: var(--pg-raw-slate-800);
+  --pg-bg-interactive-hover: var(--pg-raw-slate-700);
+
+  /* Borders */
+  --pg-border-subtle: var(--pg-raw-slate-800);
+  --pg-border-strong: var(--pg-raw-slate-700);
+
+  /* Text */
+  --pg-text-primary: var(--pg-raw-slate-50);
+  --pg-text-secondary: var(--pg-raw-slate-200);
+  --pg-text-muted: var(--pg-raw-slate-400);
+  --pg-text-inverse: var(--pg-raw-slate-950);
+
+  /* Accent */
+  --pg-accent-primary: var(--pg-raw-cyan-400);
+  --pg-accent-primary-hover: var(--pg-raw-cyan-300);
+  --pg-accent-subtle: var(--pg-raw-cyan-950);
+  --pg-accent-border: var(--pg-raw-cyan-800);
+  --pg-accent-fg: var(--pg-raw-slate-950);
+
+  /* Semantic Statuses */
+  --pg-status-ok: var(--pg-raw-emerald-400);
+  --pg-status-ok-bg: var(--pg-raw-emerald-950);
+  --pg-status-ok-border: var(--pg-raw-emerald-700);
+
+  --pg-status-warn: var(--pg-raw-amber-400);
+  --pg-status-warn-bg: var(--pg-raw-amber-950);
+  --pg-status-warn-border: var(--pg-raw-amber-700);
+
+  --pg-status-error: var(--pg-raw-rose-400);
+  --pg-status-error-hover: var(--pg-raw-rose-500);
+  --pg-status-error-bg: var(--pg-raw-rose-950);
+  --pg-status-error-border: var(--pg-raw-rose-700);
+
+  --pg-status-offline: var(--pg-raw-slate-400);
+
+  /* Focus & Elevation */
+  --pg-focus-ring: var(--pg-raw-cyan-400);
+  --pg-shadow-sm: var(--pg-raw-shadow-sm-dark);
+  --pg-shadow-md: var(--pg-raw-shadow-md-dark);
+  --pg-shadow-lg: var(--pg-raw-shadow-lg-dark);
+}
