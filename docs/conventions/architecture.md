@@ -34,3 +34,11 @@ Organize by vertical domain module (`auth`, `workspaces`, `devices`, `telemetry`
 ## Protocol-Agnostic Telemetry Ingestion
 
 All telemetry sources — HTTPS REST (`POST /api/v1/ingest/telemetry`), the built-in simulator, and future MQTT adapters — must normalize into a single `TelemetryIngestionService.ingest(deviceId, readings)` entry point so storage, alert evaluation, and SSE broadcasting behave identically across transports.
+
+## Simplicity & Avoiding Overengineering
+
+PulseGrid intentionally enforces a small set of upfront boundaries (the monorepo dependency graph, single domain services, shared Zod contracts, and design-system tokens). Beyond those boundaries, keep implementations direct and lean:
+
+- **No speculative layers:** Inject `PrismaService` directly into domain services rather than wrapping it in generic repository interfaces or redundant DTO mappers unless a second concrete persistence implementation exists.
+- **No premature infrastructure:** Do not add extra services (e.g., Redis, message brokers, separate microservices, feature-flag frameworks) before a concrete requirement demands them.
+- **Prefer explicit code over premature generalization:** Wait for a second real use case before extracting shared helpers, base classes, or pluggable strategies.
