@@ -31,9 +31,11 @@ import {
   type WorkspaceSummary,
 } from "@pulsegrid/shared";
 import { useAuth } from "../auth/AuthContext.js";
+import { DeviceRegistrationCard } from "../components/DeviceRegistrationCard.js";
 import { SecretKeyBanner } from "../components/SecretKeyBanner.js";
 import { SimulatorPanel } from "../components/SimulatorPanel.js";
 import {
+  TIME_WINDOWS,
   TelemetryChart,
   type ZoomRange,
 } from "../components/TelemetryChart.js";
@@ -45,6 +47,12 @@ import {
   formatRelativeTime,
   mergeTelemetryPoints,
 } from "../lib/telemetry-utils.js";
+import {
+  parseEnumParam,
+  parseStringParam,
+  parseZoomRangeParams,
+  useUrlState,
+} from "../lib/url-state.js";
 
 interface PreviewNode {
   id: string;
@@ -315,15 +323,63 @@ function AuthenticatedWorkspaceView({
   const [telemetry, setTelemetry] = useState<TelemetryQueryResponse | null>(
     null,
   );
-  const [windowRange, setWindowRange] = useState<TelemetryWindow>("6h");
-  const [zoomRange, setZoomRange] = useState<ZoomRange | null>(null);
-  const [selectedZone, setSelectedZone] = useState<string>("__all__");
-  const [selectedMetric, setSelectedMetric] = useState<string>("__all__");
+  const { searchParams, updateParams } = useUrlState();
+  const windowRange = parseEnumParam(
+    searchParams.get("window"),
+    TIME_WINDOWS,
+    "6h",
+  );
+  const fromParam = searchParams.get("from");
+  const toParam = searchParams.get("to");
+  const zoomRange = useMemo(
+    () => parseZoomRangeParams(fromParam, toParam),
+    [fromParam, toParam],
+  );
+  const selectedZone = parseStringParam(searchParams.get("zone"), "__all__");
+  const selectedMetric = parseStringParam(
+    searchParams.get("metric"),
+    "__all__",
+  );
+
+  const setWindowRange = (next: TelemetryWindow) => {
+    updateParams(
+      {
+        window: next === "6h" ? null : next,
+        from: null,
+        to: null,
+      },
+      { replace: true },
+    );
+  };
+  const setZoomRange = (next: ZoomRange | null) => {
+    updateParams(
+      next
+        ? { from: next.from, to: next.to }
+        : { from: null, to: null },
+      { replace: true },
+    );
+  };
+  const setSelectedZone = (next: string) => {
+    updateParams(
+      { zone: next === "__all__" ? null : next },
+      { replace: true },
+    );
+  };
+  const setSelectedMetric = (next: string) => {
+    updateParams(
+      { metric: next === "__all__" ? null : next },
+      { replace: true },
+    );
+  };
   const [loadedTelemetryKey, setLoadedTelemetryKey] = useState<string | null>(
     null,
   );
   const [loadingWorkspace, setLoadingWorkspace] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const showRegisterDevice = searchParams.get("action") === "register";
+  const setShowRegisterDevice = (open: boolean) => {
+    updateParams({ action: open ? "register" : null }, { replace: false });
+  };
 
   const telemetryKey = `${activeWorkspace.id}:${windowRange}:${zoomRange?.from ?? ""}:${zoomRange?.to ?? ""}:${selectedZone}:${selectedMetric}`;
   const telemetryLoading = loadedTelemetryKey !== telemetryKey;
@@ -523,16 +579,22 @@ function AuthenticatedWorkspaceView({
     for (const d of devices) {
       if (d.location) unique.add(d.location);
     }
+    if (selectedZone !== "__all__") {
+      unique.add(selectedZone);
+    }
     return Array.from(unique).sort();
-  }, [devices]);
+  }, [devices, selectedZone]);
 
   const metrics = useMemo(() => {
     const unique = new Set<string>();
     for (const s of telemetry?.series ?? []) {
       unique.add(s.metric);
     }
+    if (selectedMetric !== "__all__") {
+      unique.add(selectedMetric);
+    }
     return Array.from(unique).sort();
-  }, [telemetry]);
+  }, [telemetry, selectedMetric]);
 
   // Primary series per device for sparklines on fleet cards
   const primarySeriesByDevice = useMemo(() => {
@@ -667,7 +729,19 @@ function AuthenticatedWorkspaceView({
                   <Select
                     label="Active Workspace"
                     value={activeWorkspace.id}
-                    onChange={(e) => onSelectWorkspace(e.target.value)}
+                    onChange={(e) => {
+                      updateParams(
+                        {
+                          zone: null,
+                          metric: null,
+                          from: null,
+                          to: null,
+                          action: null,
+                        },
+                        { replace: true },
+                      );
+                      onSelectWorkspace(e.target.value);
+                    }}
                     options={workspaces.map((ws) => ({
                       value: ws.id,
                       label: `${ws.name} (${ws.role})`,
@@ -831,17 +905,61 @@ function AuthenticatedWorkspaceView({
                 : `${devices.length} device${devices.length === 1 ? "" : "s"} registered in ${activeWorkspace.name}. Select any device for detailed zoomable charts.`}
             </p>
           </div>
+          {canOperate ? (
+            <Button
+              type="button"
+              variant={showRegisterDevice ? "secondary" : "primary"}
+              size="sm"
+              onClick={() => setShowRegisterDevice(!showRegisterDevice)}
+            >
+              {showRegisterDevice ? "Hide Registration Form" : "+ Register Device"}
+            </Button>
+          ) : null}
         </div>
 
+        {canOperate &&
+        (showRegisterDevice || (!loadingWorkspace && devices.length === 0)) ? (
+          <DeviceRegistrationCard
+            workspaceId={activeWorkspace.id}
+            role={activeWorkspace.role}
+            onCreated={(created) => {
+              setDevices((prev) =>
+                prev.some((d) => d.id === created.id)
+                  ? prev
+                  : [...prev, created],
+              );
+              setOverview((ov) =>
+                ov
+                  ? {
+                      ...ov,
+                      counts: {
+                        ...ov.counts,
+                        devices: ov.counts.devices + 1,
+                        onlineDevices:
+                          ov.counts.onlineDevices +
+                          (created.status === "ONLINE" ? 1 : 0),
+                      },
+                    }
+                  : ov,
+              );
+            }}
+            onClose={
+              showRegisterDevice ? () => setShowRegisterDevice(false) : undefined
+            }
+          />
+        ) : null}
+
         {devices.length === 0 && !loadingWorkspace ? (
-          <Card>
-            <CardContent>
-              <p className="section-desc">
-                No devices registered in this workspace yet. Launch Demo
-                Workspace or register devices via the API.
-              </p>
-            </CardContent>
-          </Card>
+          !canOperate ? (
+            <Card>
+              <CardContent>
+                <p className="section-desc">
+                  No devices registered in this workspace yet. An OPERATOR or
+                  OWNER can register real devices here.
+                </p>
+              </CardContent>
+            </Card>
+          ) : null
         ) : (
           <div className="grid-3">
             {devices.map((device) => {
@@ -1077,8 +1195,7 @@ export function OverviewPage() {
               <p className="hero-subtitle">
                 Explore the pre-seeded Homelab Demo Fleet in one click with a
                 live server-side telemetry simulator, real-time SSE streams, and
-                zoomable time-range charts, or inspect the public{" "}
-                <code>/design-system</code> showcase.
+                zoomable time-range charts.
               </p>
             </div>
 
@@ -1093,12 +1210,6 @@ export function OverviewPage() {
               </Button>
               <Link to="/login" className="pg-btn pg-btn--secondary pg-btn--md">
                 Sign In / Register
-              </Link>
-              <Link
-                to="/design-system"
-                className="pg-btn pg-btn--ghost pg-btn--md"
-              >
-                Open /design-system Showcase
               </Link>
             </div>
           </div>

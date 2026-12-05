@@ -7,6 +7,7 @@ import type {
   CreateAlertRuleInput,
   CreateDeviceApiKeyInput,
   CreateDeviceCommandInput,
+  CreateDeviceInput,
   DeviceApiKeyCreated,
   DeviceApiKeyMetadata,
   DeviceCommandDetail,
@@ -24,6 +25,7 @@ import type {
   TelemetryQueryResponse,
   TransitionIncidentInput,
   UpdateAlertRuleInput,
+  UpdateDeviceInput,
   WorkspaceOverview,
 } from "@pulsegrid/shared";
 
@@ -167,6 +169,42 @@ export const pulseGridApi = {
   listDevices(workspaceId: string): Promise<DeviceDetail[]> {
     return requestJson<DeviceDetail[]>(
       `/api/v1/workspaces/${workspaceId}/devices`,
+    );
+  },
+
+  createDevice(
+    workspaceId: string,
+    input: CreateDeviceInput,
+  ): Promise<DeviceDetail> {
+    return requestJson<DeviceDetail>(
+      `/api/v1/workspaces/${workspaceId}/devices`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  updateDevice(
+    workspaceId: string,
+    deviceId: string,
+    input: UpdateDeviceInput,
+  ): Promise<DeviceDetail> {
+    return requestJson<DeviceDetail>(
+      `/api/v1/workspaces/${workspaceId}/devices/${deviceId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  deleteDevice(workspaceId: string, deviceId: string): Promise<void> {
+    return requestJson<void>(
+      `/api/v1/workspaces/${workspaceId}/devices/${deviceId}`,
+      {
+        method: "DELETE",
+      },
     );
   },
 

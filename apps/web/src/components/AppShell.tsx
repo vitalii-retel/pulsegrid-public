@@ -1,11 +1,23 @@
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Badge, Button, ThemeSwitch, useToast } from "@pulsegrid/design-system";
 import { useAuth } from "../auth/AuthContext.js";
 
 export function AppShell() {
   const navigate = useNavigate();
+  const { pathname, hash } = useLocation();
   const { notify } = useToast();
   const { status, user, activeWorkspace, logout } = useAuth();
+
+  const prevPathnameRef = useRef(pathname);
+  useEffect(() => {
+    if (prevPathnameRef.current !== pathname) {
+      prevPathnameRef.current = pathname;
+      if (!hash && typeof window.scrollTo === "function") {
+        window.scrollTo(0, 0);
+      }
+    }
+  }, [pathname, hash]);
 
   const handleLogout = async () => {
     await logout();
@@ -61,14 +73,6 @@ export function AppShell() {
                   </NavLink>
                 </>
               ) : null}
-              <NavLink
-                to="/design-system"
-                className={({ isActive }) =>
-                  `app-nav__link${isActive ? " app-nav__link--active" : ""}`
-                }
-              >
-                Design System
-              </NavLink>
               {status !== "authenticated" ? (
                 <NavLink
                   to="/login"
@@ -114,9 +118,22 @@ export function AppShell() {
       <footer className="app-footer">
         <div className="app-footer__inner">
           <span>PulseGrid · IoT, Edge &amp; Homelab Telemetry Console</span>
-          <span className="pg-mono">
-            3-layer tokens · Dual REST + MCP architecture
-          </span>
+          <div className="app-footer__meta">
+            <span className="pg-mono">
+              3-layer tokens · Dual REST + MCP architecture
+            </span>
+            <span className="app-footer__sep" aria-hidden="true">
+              ·
+            </span>
+            <NavLink
+              to="/design-system"
+              className={({ isActive }) =>
+                `app-footer__link${isActive ? " app-footer__link--active" : ""}`
+              }
+            >
+              Design System
+            </NavLink>
+          </div>
         </div>
       </footer>
     </div>

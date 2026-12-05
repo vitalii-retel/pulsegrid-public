@@ -43,3 +43,7 @@ if (
     writable: true,
   });
 }
+
+if (typeof window !== "undefined") {
+  window.scrollTo = () => {};
+}
