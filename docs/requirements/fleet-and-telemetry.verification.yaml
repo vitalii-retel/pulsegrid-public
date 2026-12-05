@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./schema/verification.schema.json
+schemaVersion: 1
+area: api-core
+verifications:
+  - testId: TEST-telemetry-ingest-and-simulator
+    runner: vitest
+    tier: integration
+    ref: "apps/api/src/telemetry/fleet-and-telemetry.integration.test.ts :: TEST-telemetry-ingest-and-simulator: ingests validated HTTPS device telemetry with alert evaluation and queued command piggybacking, and controls server-side simulator with fault scenarios"
+    notes: Verifies DeviceApiKeyGuard auth on POST /api/v1/ingest/telemetry, payload validation, TelemetryIngestionService persistence, device last-seen and status updates, alert rule evaluation with incident deduplication, queued command piggybacking, and RBAC-protected server-side Telemetry Simulator start/stop and fault scenarios (thermal_spike, signal_drop, recovery).
+
+  - testId: TEST-telemetry-queries-and-sse
+    runner: vitest
+    tier: integration
+    ref: "apps/api/src/telemetry/fleet-and-telemetry.integration.test.ts :: TEST-telemetry-queries-and-sse: queries historical device and zone time windows with summary stats and streams workspace-scoped live SSE events"
+    notes: Verifies device and zone/location time-window telemetry queries (15m, 1h, 6h, 24h, custom zoomed from/to) with chronological ordering and summary statistics, cross-workspace isolation, and authenticated workspace-scoped SSE streaming (/api/v1/stream) for telemetry.ingested, incident.updated, and command.updated events.

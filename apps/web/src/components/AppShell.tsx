@@ -79,7 +79,7 @@ export function AppShell() {
               </div>
             ) : (
               <Badge tone="accent" size="sm">
-                Phase 2
+                Live Telemetry
               </Badge>
             )}
             <ThemeSwitch />

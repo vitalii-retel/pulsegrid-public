@@ -12,7 +12,7 @@ requirements:
     title: Devices and simulators ingest validated telemetry over HTTPS into a single domain pipeline
     kind: functional
     intent: Support real ESP32/host hardware and the built-in simulator through one consistent, validated ingestion contract.
-    status: draft
+    status: approved
     priority: critical
     rules:
       - id: validated-device-ingest
@@ -43,17 +43,22 @@ requirements:
     title: Fleet dashboard queries historical time windows and streams live updates via SSE
     kind: functional
     intent: Provide smooth real-time observability without manual page refreshes or aggressive client polling.
-    status: draft
+    status: approved
     priority: high
     rules:
       - id: time-range-telemetry-query
         rule: >-
           Clients can query telemetry for a device or zone across selectable time windows (e.g., 15m,
-          1h, 6h, 24h) returning ordered metric points and summary statistics.
+          1h, 6h, 24h) returning deterministically ordered metric series and exact summary statistics
+          that preserve full window coverage across all matching series even when raw point volume
+          exceeds the response limit.
         examples:
           - given: A device has recorded telemetry over the past 6 hours
             when: A user selects the 6h window on the Fleet Overview chart
             then: Readings within the last 6 hours are returned in chronological order
+          - given: Multiple devices across zones have both sparse historical points and a dense recent burst exceeding the query limit
+            when: A user queries All Zones across the 6h window
+            then: Every series preserves its full 6-hour span and exact summary statistics without truncating older history
       - id: live-sse-broadcast
         rule: >-
           Authenticated workspace clients subscribing to the live event stream receive real-time events
