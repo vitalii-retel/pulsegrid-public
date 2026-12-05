@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "outDir": "dist",
+    "moduleResolution": "Bundler"
+  },
+  "exclude": ["src/**/*.test.ts"]
+}

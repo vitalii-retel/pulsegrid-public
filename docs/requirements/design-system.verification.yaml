@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./schema/verification.schema.json
+schemaVersion: 1
+area: design-system
+verifications:
+  - testId: TEST-ds-theme-switching
+    runner: vitest
+    tier: unit
+    ref: "packages/design-system/src/theme/theme.test.tsx :: supports light, dark, and system modes with persistence, pre-paint bootstrap, live OS reaction, and token-driven theme extensibility"
+    notes: Verifies light/dark/system modes, localStorage persistence, pre-paint bootstrap script, live matchMedia reactivity, dynamic custom theme registration, and zero raw hex colors in component CSS.
+
+  - testId: TEST-ds-showcase-page
+    runner: vitest
+    tier: ui
+    ref: "apps/web/src/pages/DesignSystemPage.test.tsx :: TEST-ds-showcase-page: renders unauthenticated /design-system with live theme switching, token swatches, typography, and interactive primitives"
+    notes: Verifies public unauthenticated /design-system rendering, live theme switching, semantic token swatches, typography, interactive controls, telemetry sparklines, and zero console errors.

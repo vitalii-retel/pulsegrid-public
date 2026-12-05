@@ -11,14 +11,14 @@ statuses:
 areas:
   - id: design-system
     path: packages/design-system/
-    status: planned
+    status: active
     deployed: true
     requirements: docs/requirements/design-system.yaml
     what: Shared 3-layer CSS design tokens (light/dark/system, extensible), theme engine, and accessible React UI primitives.
 
   - id: shared
     path: packages/shared/
-    status: planned
+    status: active
     deployed: true
     what: Shared Zod schemas, domain enums, and TypeScript contracts reused across API, Web UI, and MCP widgets.
 
@@ -52,7 +52,7 @@ areas:
 
   - id: web-app
     path: apps/web/
-    status: planned
+    status: active
     deployed: true
     requirements: docs/requirements/design-system.yaml
     what: React + TypeScript + Vite telemetry console, theme switcher, and public /design-system interactive documentation page.
