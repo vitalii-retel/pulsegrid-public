@@ -2,10 +2,30 @@ import "reflect-metadata";
 import { RequestMethod, type INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import cookieParser from "cookie-parser";
+import type { NextFunction, Request, Response } from "express";
 import { AppModule } from "./app.module.js";
 import { APP_CONFIG_TOKEN, type AppConfig } from "./config/env.js";
 
 export function configureApp(app: INestApplication, config: AppConfig): void {
+  const expressApp = app.getHttpAdapter().getInstance() as {
+    disable: (setting: string) => void;
+    set: (setting: string, value: unknown) => void;
+  };
+  expressApp.disable("x-powered-by");
+  if (config.trustProxy) {
+    expressApp.set("trust proxy", 1);
+  }
+
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), microphone=(), geolocation=()",
+    );
+    next();
+  });
+
   app.use(cookieParser());
   app.setGlobalPrefix("api/v1", {
     exclude: [{ path: "mcp", method: RequestMethod.ALL }],

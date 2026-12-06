@@ -55,10 +55,30 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     this.pool = new Pool({
       connectionString,
       max: this.embeddedPglite ? 1 : 10,
+      ...(this.config.databaseSslCa && !this.embeddedPglite
+        ? {
+            ssl: {
+              ca: this.config.databaseSslCa,
+              rejectUnauthorized: true,
+            },
+          }
+        : {}),
     });
     const adapter = new PrismaPg(this.pool);
     this.clientInstance = new PrismaClient({ adapter });
     await this.clientInstance.$connect();
+  }
+
+  async ping(): Promise<boolean> {
+    if (!this.pool) {
+      return false;
+    }
+    try {
+      await this.pool.query("SELECT 1");
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async onModuleDestroy(): Promise<void> {

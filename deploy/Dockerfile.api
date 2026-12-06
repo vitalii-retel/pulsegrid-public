@@ -1,0 +1,64 @@
+# syntax=docker/dockerfile:1.7
+
+FROM node:26-alpine AS base
+WORKDIR /app
+
+# 1. Build workspace artifacts (shared, design-system, mcp-ui, api)
+FROM base AS builder
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/
+COPY packages/design-system/package.json packages/design-system/
+COPY apps/mcp-ui/package.json apps/mcp-ui/
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+
+RUN npm ci
+
+COPY packages/shared packages/shared
+COPY packages/design-system packages/design-system
+COPY apps/mcp-ui apps/mcp-ui
+COPY apps/api apps/api
+
+RUN npm run build --workspace=@pulsegrid/shared \
+  && npm run build --workspace=@pulsegrid/design-system \
+  && npm run build --workspace=@pulsegrid/mcp-ui \
+  && npm run build --workspace=@pulsegrid/api
+
+# 2. Install production-only dependencies for runtime + prisma migrate deploy
+FROM base AS prod-deps
+COPY package.json package-lock.json ./
+COPY packages/shared/package.json packages/shared/
+COPY packages/design-system/package.json packages/design-system/
+COPY apps/mcp-ui/package.json apps/mcp-ui/
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+
+RUN npm ci --omit=dev --workspace=@pulsegrid/shared --workspace=@pulsegrid/api
+
+# 3. Minimal non-root runtime image
+FROM node:26-alpine AS runner
+WORKDIR /app
+
+RUN apk add --no-cache openssl
+
+ENV NODE_ENV=production \
+    PORT=3001 \
+    PULSEGRID_MCP_UI_DIR=/app/apps/mcp-ui/dist
+
+COPY --from=prod-deps --chown=node:node /app/package.json ./package.json
+COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/packages/shared/package.json ./packages/shared/package.json
+COPY --from=builder --chown=node:node /app/packages/shared/dist ./packages/shared/dist
+COPY --from=builder --chown=node:node /app/apps/mcp-ui/dist ./apps/mcp-ui/dist
+COPY --from=builder --chown=node:node /app/apps/api/package.json ./apps/api/package.json
+COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=node:node /app/apps/api/prisma ./apps/api/prisma
+COPY --from=builder --chown=node:node /app/apps/api/prisma.config.ts ./apps/api/prisma.config.ts
+
+USER node
+EXPOSE 3001
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) + '/api/v1/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+CMD ["node", "apps/api/dist/main.js"]

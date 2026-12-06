@@ -66,9 +66,9 @@ areas:
 
   - id: deploy
     path: deploy/
-    status: planned
-    deployed: false
-    what: Docker Compose stack, reverse proxy, and Proxmox + Cloudflare Tunnel + GitHub Actions deployment assets.
+    status: active
+    deployed: true
+    what: Multi-stage Dockerfiles, hardened Nginx reverse proxy, Docker Compose stack, and Proxmox + Cloudflare Tunnel + GHCR deployment assets.
 
   - id: docs
     path: docs/

@@ -1,0 +1,44 @@
+# Local smoke-test override: builds images from the repo, starts a local Postgres 18 container,
+# and binds PulseGrid strictly to 127.0.0.1:8080.
+#
+# Usage:
+#   mkdir -p deploy/secrets
+#   printf 'postgresql://pulsegrid:pulsegrid@postgres:5432/pulsegrid?schema=public' > deploy/secrets/database_url
+#   openssl rand -hex 32 > deploy/secrets/jwt_secret
+#   SECRETS_DIR=./secrets WEB_ORIGIN=http://127.0.0.1:8080 COOKIE_SECURE=false \
+#     docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml up --build
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pulsegrid
+      POSTGRES_PASSWORD: pulsegrid
+      POSTGRES_DB: pulsegrid
+    networks:
+      - pulsegrid_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulsegrid -d pulsegrid"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      WEB_ORIGIN: http://127.0.0.1:8080
+      COOKIE_SECURE: "false"
+      TRUST_PROXY: "true"
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    ports:
+      - "127.0.0.1:8080:8080"

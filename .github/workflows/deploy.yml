@@ -1,0 +1,181 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  API_IMAGE: ghcr.io/vitalii-retel/pulsegrid-api
+  WEB_IMAGE: ghcr.io/vitalii-retel/pulsegrid-web
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: pulsegrid
+          POSTGRES_PASSWORD: pulsegrid
+          POSTGRES_DB: pulsegrid_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U pulsegrid -d pulsegrid_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://pulsegrid:pulsegrid@127.0.0.1:5432/pulsegrid_test?schema=public
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python verification dependencies
+        run: python3 -m pip install --quiet pyyaml jsonschema
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Generate Prisma client and deploy PostgreSQL migrations
+        run: |
+          npm run db:generate
+          npm run db:migrate:deploy
+
+      - name: Run repository verification
+        run: ./scripts/verify.sh
+
+  build-and-push:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_tag: ${{ steps.tag.outputs.image_tag }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute immutable image tag
+        id: tag
+        run: echo "image_tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.api
+          push: true
+          tags: |
+            ${{ env.API_IMAGE }}:${{ steps.tag.outputs.image_tag }}
+            ${{ env.API_IMAGE }}:latest
+          cache-from: type=gha,scope=pulsegrid-api
+          cache-to: type=gha,mode=max,scope=pulsegrid-api
+
+      - name: Build and push Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.web
+          push: true
+          tags: |
+            ${{ env.WEB_IMAGE }}:${{ steps.tag.outputs.image_tag }}
+            ${{ env.WEB_IMAGE }}:latest
+          cache-from: type=gha,scope=pulsegrid-web
+          cache-to: type=gha,mode=max,scope=pulsegrid-web
+
+  deploy:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, proxmox]
+    environment:
+      name: production
+      url: https://pulsegrid.vitalii-retel.com
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Checkout deployment config
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            deploy/docker-compose.yml
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Sync compose file and deploy immutable release
+        env:
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          DEPLOY_DIR: /opt/pulsegrid
+        run: |
+          set -euo pipefail
+          install -d -m 755 "$DEPLOY_DIR"
+          install -m 644 deploy/docker-compose.yml "$DEPLOY_DIR/docker-compose.yml"
+          cd "$DEPLOY_DIR"
+
+          if [ ! -f ".env" ]; then
+            echo "ERROR: $DEPLOY_DIR/.env is missing. Copy deploy/.env.example and configure it first." >&2
+            exit 1
+          fi
+
+          if [ ! -f "secrets/database_url" ] || [ ! -f "secrets/jwt_secret" ]; then
+            echo "ERROR: Secret files missing under $DEPLOY_DIR/secrets/ (database_url, jwt_secret)." >&2
+            exit 1
+          fi
+
+          docker compose pull
+          docker compose run --rm --no-deps api npm run db:migrate:deploy
+          docker compose up -d --remove-orphans
+
+          # Wait for API readiness (includes PostgreSQL connectivity check)
+          for i in $(seq 1 20); do
+            if docker compose exec -T api node -e "fetch('http://127.0.0.1:3001/api/v1/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"; then
+              echo "PulseGrid API is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "ERROR: PulseGrid API failed readiness check after deployment." >&2
+          docker compose logs --tail=50 api web
+          exit 1

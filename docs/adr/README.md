@@ -10,6 +10,7 @@ Short, immutable records explaining *why* key architectural decisions in PulseGr
 | [ADR-0002](ADR-0002-dual-interface-rest-and-mcp.md) | Dual-Interface Architecture: REST/SSE Web Console + Remote MCP & MCP Apps | Accepted |
 | [ADR-0003](ADR-0003-design-system-and-theming.md) | 3-Layer CSS Token Design System, Extensible Themes & Public Showcase | Accepted |
 | [ADR-0004](ADR-0004-device-ingestion-protocol.md) | Start with HTTPS JSON Device Ingestion, Protocol-Agnostic for Future MQTT | Accepted |
+| [ADR-0005](ADR-0005-production-deployment-and-secrets.md) | Self-Hosted Proxmox Docker Deployment, External LAN PostgreSQL & File-Based Secrets | Accepted |
 
 ## Creating a New ADR
 

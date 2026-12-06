@@ -1,0 +1,83 @@
+name: pulsegrid
+
+services:
+  api:
+    image: ghcr.io/vitalii-retel/pulsegrid-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      WEB_ORIGIN: ${WEB_ORIGIN:-https://pulsegrid.vitalii-retel.com}
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      DATABASE_URL_FILE: /run/secrets/database_url
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      NPM_CONFIG_CACHE: /tmp/.npm
+    secrets:
+      - database_url
+      - jwt_secret
+    networks:
+      - pulsegrid_internal
+    expose:
+      - "3001"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/api/v1/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  web:
+    image: ghcr.io/vitalii-retel/pulsegrid-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid
+      - /var/cache/nginx:size=32m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 128m
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - pulsegrid_internal
+    ports:
+      # Bind only to the interface your existing Proxmox cloudflared reaches
+      # (e.g. 127.0.0.1:8080 if cloudflared is on this VM, or <DOCKER_VM_LAN_IP>:8080 if on another guest).
+      - "${PULSEGRID_BIND:-0.0.0.0:8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+secrets:
+  database_url:
+    file: ${SECRETS_DIR:-/opt/pulsegrid/secrets}/database_url
+  jwt_secret:
+    file: ${SECRETS_DIR:-/opt/pulsegrid/secrets}/jwt_secret
+
+networks:
+  pulsegrid_internal:
+    driver: bridge
