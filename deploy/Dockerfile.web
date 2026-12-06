@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1.7
+
+FROM node:26-alpine AS builder
+WORKDIR /app
+
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/
+COPY packages/design-system/package.json packages/design-system/
+COPY apps/mcp-ui/package.json apps/mcp-ui/
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+
+RUN npm ci
+
+COPY packages/shared packages/shared
+COPY packages/design-system packages/design-system
+COPY apps/web apps/web
+
+RUN npm run build --workspace=@pulsegrid/shared \
+  && npm run build --workspace=@pulsegrid/design-system \
+  && npm run build --workspace=@pulsegrid/web
+
+# Hardened unprivileged Nginx runtime (UID 101, port 8080)
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS runner
+
+COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder --chown=101:101 /app/apps/web/dist /usr/share/nginx/html
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

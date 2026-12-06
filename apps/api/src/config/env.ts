@@ -1,20 +1,27 @@
+import { readFileSync } from "node:fs";
 import { z } from "zod";
 
 export const APP_CONFIG_TOKEN = Symbol("APP_CONFIG");
+
+const booleanFlagSchema = z
+  .enum(["true", "false"])
+  .optional()
+  .transform((val) => (val === undefined ? undefined : val === "true"));
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   DATABASE_URL: z.string().trim().min(1).optional(),
+  DATABASE_URL_FILE: z.string().trim().min(1).optional(),
+  DATABASE_SSL_CA_FILE: z.string().trim().min(1).optional(),
   PGLITE_DATA_DIR: z.string().trim().min(1).optional(),
   WEB_ORIGIN: z.string().trim().min(1).default("http://localhost:5173"),
   MCP_ALLOWED_ORIGINS: z.string().trim().optional(),
   PULSEGRID_MCP_UI_DIR: z.string().trim().min(1).optional(),
   JWT_SECRET: z.string().min(16).optional(),
-  COOKIE_SECURE: z
-    .enum(["true", "false"])
-    .optional()
-    .transform((val) => (val === undefined ? undefined : val === "true")),
+  JWT_SECRET_FILE: z.string().trim().min(1).optional(),
+  COOKIE_SECURE: booleanFlagSchema,
+  TRUST_PROXY: booleanFlagSchema,
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).default(900),
   REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).default(604_800),
 });
@@ -23,12 +30,14 @@ export interface AppConfig {
   nodeEnv: "development" | "test" | "production";
   port: number;
   databaseUrl?: string;
+  databaseSslCa?: string;
   pgliteDataDir: string;
   webOrigin: string;
   mcpAllowedOrigins: string[];
   mcpUiDistDir?: string;
   jwtSecret: string;
   cookieSecure: boolean;
+  trustProxy: boolean;
   accessTokenTtlSeconds: number;
   refreshTokenTtlSeconds: number;
 }
@@ -36,18 +45,58 @@ export interface AppConfig {
 const DEV_JWT_FALLBACK =
   "pulsegrid-local-development-jwt-secret-do-not-use-in-prod";
 
+function readSecretFile(filePath: string, varName: string): string {
+  let content: string;
+  try {
+    content = readFileSync(filePath, "utf8").trim();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Failed to read ${varName} at '${filePath}': ${message}`, {
+      cause: error,
+    });
+  }
+  if (!content) {
+    throw new Error(`${varName} at '${filePath}' is empty.`);
+  }
+  return content;
+}
+
 export function loadAppConfig(
   env: Record<string, string | undefined> = process.env,
   overrides: Partial<AppConfig> = {},
 ): AppConfig {
   const parsed = EnvSchema.parse(env);
 
+  const databaseUrl = parsed.DATABASE_URL_FILE
+    ? readSecretFile(parsed.DATABASE_URL_FILE, "DATABASE_URL_FILE")
+    : parsed.DATABASE_URL;
+
+  const databaseSslCa = parsed.DATABASE_SSL_CA_FILE
+    ? readSecretFile(parsed.DATABASE_SSL_CA_FILE, "DATABASE_SSL_CA_FILE")
+    : undefined;
+
+  const jwtSecretFromEnv = parsed.JWT_SECRET_FILE
+    ? readSecretFile(parsed.JWT_SECRET_FILE, "JWT_SECRET_FILE")
+    : parsed.JWT_SECRET;
+
+  const resolvedDatabaseUrl = overrides.databaseUrl ?? databaseUrl;
+  const resolvedJwtSecret = overrides.jwtSecret ?? jwtSecretFromEnv;
+
   if (parsed.NODE_ENV === "production") {
-    if (!parsed.DATABASE_URL && !overrides.databaseUrl) {
-      throw new Error("DATABASE_URL is required in production.");
+    if (!resolvedDatabaseUrl) {
+      throw new Error(
+        "DATABASE_URL or DATABASE_URL_FILE is required in production.",
+      );
     }
-    if (!parsed.JWT_SECRET && !overrides.jwtSecret) {
-      throw new Error("JWT_SECRET is required in production.");
+    if (!resolvedJwtSecret) {
+      throw new Error(
+        "JWT_SECRET or JWT_SECRET_FILE is required in production.",
+      );
+    }
+    if (resolvedJwtSecret.length < 32) {
+      throw new Error(
+        "JWT_SECRET must be at least 32 characters in production.",
+      );
     }
   }
 
@@ -59,13 +108,15 @@ export function loadAppConfig(
   return {
     nodeEnv: parsed.NODE_ENV,
     port: parsed.PORT,
-    databaseUrl: parsed.DATABASE_URL,
+    databaseUrl,
+    databaseSslCa,
     pgliteDataDir: parsed.PGLITE_DATA_DIR ?? ".pglite/dev-db",
     webOrigin: parsed.WEB_ORIGIN,
     mcpAllowedOrigins: extraOrigins,
     mcpUiDistDir: parsed.PULSEGRID_MCP_UI_DIR,
-    jwtSecret: parsed.JWT_SECRET ?? DEV_JWT_FALLBACK,
+    jwtSecret: jwtSecretFromEnv ?? DEV_JWT_FALLBACK,
     cookieSecure: parsed.COOKIE_SECURE ?? parsed.NODE_ENV === "production",
+    trustProxy: parsed.TRUST_PROXY ?? parsed.NODE_ENV === "production",
     accessTokenTtlSeconds: parsed.ACCESS_TOKEN_TTL_SECONDS,
     refreshTokenTtlSeconds: parsed.REFRESH_TOKEN_TTL_SECONDS,
     ...overrides,

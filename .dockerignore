@@ -1,0 +1,30 @@
+# Version control & editor metadata
+.git
+.github
+.vscode
+.idea
+
+# Dependencies & build outputs
+node_modules
+**/node_modules
+**/dist
+apps/api/src/generated
+apps/api/.pglite
+
+# Local secrets & environment files (never bake into images)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+deploy/secrets
+deploy/secrets/**
+
+# Documentation & tests
+docs
+scripts
+**/*.test.ts
+**/*.test.tsx
+coverage
+*.log

@@ -35,9 +35,9 @@ Incremental vertical slices designed so every phase ends in a runnable, verified
 - Build `apps/mcp-ui` interactive MCP App widgets (Device Telemetry & Action Card, Fleet Status Card) using `packages/design-system`, automatically inheriting light/dark host themes.
 - Add an in-app **MCP / API** setup page showing connection config and live tool list.
 
-## Phase 6 — Self-Hosted Production Deployment (Proxmox + Cloudflare + GitHub) *(Next)*
-- Multi-stage Dockerfiles + `deploy/docker-compose.yml` (`postgres`, `api`, `web`, reverse proxy, optional `cloudflared`).
-- GitHub Actions workflow building & pushing images to GHCR and auto-deploying to the Proxmox VM behind Cloudflare Tunnel (`pulsegrid.vitalii-retel.com`).
+## Phase 6 — Self-Hosted Production Deployment (Proxmox + Cloudflare + GitHub) *(Completed)*
+- Multi-stage Dockerfiles (`deploy/Dockerfile.api`, `deploy/Dockerfile.web`), hardened unprivileged Nginx reverse proxy, and `deploy/docker-compose.yml` using file-based Docker Compose secrets (`*_FILE`) for an external LAN PostgreSQL server.
+- GitHub Actions workflow (`.github/workflows/deploy.yml`) verifying, building, pushing immutable SHA-tagged images to GHCR, and auto-deploying to the Proxmox Docker VM behind existing Cloudflare Tunnel (`pulsegrid.vitalii-retel.com`).
 
 ## Phase 7 — Real Hardware Extension (Optional / Post-MVP)
 - Add optional Eclipse Mosquitto container + NestJS MQTT adapter module feeding the same `TelemetryIngestionService`.
