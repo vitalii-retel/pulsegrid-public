@@ -6,6 +6,7 @@ import {
   type OnModuleDestroy,
 } from "@nestjs/common";
 import type {
+  AuditChannel,
   SimulatorActiveScenario,
   SimulatorScenario,
   SimulatorScenarioResult,
@@ -279,6 +280,7 @@ export class SimulatorService implements OnModuleDestroy {
     workspaceId: string,
     actorUserId: string,
     input: SimulatorStartInput = {},
+    channel: AuditChannel = "web",
   ): Promise<SimulatorStatus> {
     const state = this.getOrCreateState(workspaceId);
     const intervalMs = input.intervalMs ?? state.intervalMs ?? DEFAULT_INTERVAL_MS;
@@ -303,7 +305,7 @@ export class SimulatorService implements OnModuleDestroy {
     await this.auditService.record({
       workspaceId,
       actorUserId,
-      channel: "web",
+      channel,
       action: "simulator.started",
       targetType: "simulator",
       targetId: workspaceId,
@@ -316,6 +318,7 @@ export class SimulatorService implements OnModuleDestroy {
   async stop(
     workspaceId: string,
     actorUserId: string,
+    channel: AuditChannel = "web",
   ): Promise<SimulatorStatus> {
     const state = this.getOrCreateState(workspaceId);
     if (state.timer) {
@@ -327,7 +330,7 @@ export class SimulatorService implements OnModuleDestroy {
     await this.auditService.record({
       workspaceId,
       actorUserId,
-      channel: "web",
+      channel,
       action: "simulator.stopped",
       targetType: "simulator",
       targetId: workspaceId,
@@ -341,6 +344,7 @@ export class SimulatorService implements OnModuleDestroy {
     workspaceId: string,
     actorUserId: string,
     input: SimulatorScenarioTriggerInput,
+    channel: AuditChannel = "web",
   ): Promise<SimulatorScenarioResult> {
     const state = this.getOrCreateState(workspaceId);
     const devices = await this.prisma.client.device.findMany({
@@ -431,7 +435,7 @@ export class SimulatorService implements OnModuleDestroy {
     await this.auditService.record({
       workspaceId,
       actorUserId,
-      channel: "web",
+      channel,
       action: "simulator.scenario_triggered",
       targetType: "simulator",
       targetId: targetDevices[0]?.id ?? workspaceId,

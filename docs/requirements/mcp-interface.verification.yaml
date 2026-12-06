@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./schema/verification.schema.json
+schemaVersion: 1
+area: api-mcp
+verifications:
+  - testId: TEST-mcp-headless-parity
+    runner: vitest
+    tier: integration
+    ref: "apps/api/src/mcp/mcp-interface.integration.test.ts :: provides full headless MCP tool/resource/prompt parity, RBAC enforcement, channel=mcp audit logs, live SSE sync, and cross-workspace isolation"
+    notes: Verifies Streamable HTTP /mcp via @modelcontextprotocol/client across full tool, resource, and prompt coverage, Bearer pg_mcp_* PAT auth, Origin DNS-rebinding protection, role-capped PATs and live membership downgrades, VIEWER vs OPERATOR RBAC enforcement, channel=mcp audit logging, live SSE broadcasts, and cross-workspace isolation.
+
+  - testId: TEST-mcp-app-widgets
+    runner: vitest
+    tier: integration
+    ref: "apps/api/src/mcp/mcp-interface.integration.test.ts :: attaches interactive MCP App UI resources (ui://pulsegrid/*) with strict CSP, structured payloads, text fallbacks, and in-app preview endpoints"
+    notes: Verifies ui://pulsegrid/fleet-status.html and ui://pulsegrid/device-card.html MCP App resources (text/html;profile=mcp-app) with strict zero-domain CSP, structured payloads plus text fallbacks, light/dark host theme sync, threshold visualization, Acknowledge Alert / Send Reboot tool triggers, VIEWER read-only enforcement, and in-app sandboxed preview (also covered by apps/mcp-ui/src/widgets.test.tsx and apps/web/src/pages/McpSetupPage.test.tsx).

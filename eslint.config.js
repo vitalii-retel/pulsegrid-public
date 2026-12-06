@@ -30,14 +30,14 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/web/src/**/*.{ts,tsx}"],
+    files: ["apps/web/src/**/*.{ts,tsx}", "apps/mcp-ui/src/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
         "error",
         {
           selector: "Literal[value=/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]",
           message:
-            "Avoid hardcoded raw hex colors in apps/web; use semantic design tokens (--pg-*) from @pulsegrid/design-system.",
+            "Avoid hardcoded raw hex colors in apps/web and apps/mcp-ui; use semantic design tokens (--pg-*) from @pulsegrid/design-system.",
         },
       ],
     },

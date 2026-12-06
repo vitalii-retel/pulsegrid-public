@@ -23,6 +23,19 @@ export interface DevicePrincipal {
   keyPrefix: string;
 }
 
+export interface McpPrincipal {
+  tokenId: string | null;
+  tokenPrefix: string | null;
+  workspaceId: string;
+  workspaceName: string;
+  workspaceSlug: string;
+  userId: string;
+  userEmail: string;
+  userName: string;
+  role: WorkspaceRole;
+  tokenRoleScope: WorkspaceRole;
+}
+
 export interface WorkspaceMembershipContext {
   workspaceId: string;
   role: WorkspaceRole;

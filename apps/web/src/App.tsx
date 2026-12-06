@@ -13,6 +13,7 @@ import { CommandsPage } from "./pages/CommandsPage.js";
 import { DesignSystemPage } from "./pages/DesignSystemPage.js";
 import { DeviceDetailPage } from "./pages/DeviceDetailPage.js";
 import { LoginPage } from "./pages/LoginPage.js";
+import { McpSetupPage } from "./pages/McpSetupPage.js";
 import { OverviewPage } from "./pages/OverviewPage.js";
 
 export function AppRoutes() {
@@ -26,6 +27,7 @@ export function AppRoutes() {
           <Route path="/" element={<OverviewPage />} />
           <Route path="/alerts" element={<AlertsPage />} />
           <Route path="/commands" element={<CommandsPage />} />
+          <Route path="/mcp" element={<McpSetupPage />} />
           <Route path="/devices/:deviceId" element={<DeviceDetailPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/design-system" element={<DesignSystemPage />} />

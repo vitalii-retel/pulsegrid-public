@@ -29,13 +29,13 @@ Incremental vertical slices designed so every phase ends in a runnable, verified
 - Incident lifecycle (`OPEN → ACKNOWLEDGED → RESOLVED`) with immutable audit trail.
 - Remote Command Queue state machine (`QUEUED → ACKED → EXECUTED / FAILED`) with piggybacked delivery on telemetry POST responses and dedicated poll/ack endpoints.
 
-## Phase 5 — Remote MCP Server & Interactive MCP App Widgets *(Next)*
+## Phase 5 — Remote MCP Server & Interactive MCP App Widgets *(Completed)*
 - Expose a remote Streamable HTTP MCP endpoint (`/mcp`) in NestJS backed by the exact same domain services, RBAC, and audit logs.
 - Full headless MCP tool & resource parity (fleet summary, telemetry query, alert rule management, incident ack/resolve, command dispatch).
 - Build `apps/mcp-ui` interactive MCP App widgets (Device Telemetry & Action Card, Fleet Status Card) using `packages/design-system`, automatically inheriting light/dark host themes.
 - Add an in-app **MCP / API** setup page showing connection config and live tool list.
 
-## Phase 6 — Self-Hosted Production Deployment (Proxmox + Cloudflare + GitHub)
+## Phase 6 — Self-Hosted Production Deployment (Proxmox + Cloudflare + GitHub) *(Next)*
 - Multi-stage Dockerfiles + `deploy/docker-compose.yml` (`postgres`, `api`, `web`, reverse proxy, optional `cloudflared`).
 - GitHub Actions workflow building & pushing images to GHCR and auto-deploying to the Proxmox VM behind Cloudflare Tunnel (`pulsegrid.vitalii-retel.com`).
 

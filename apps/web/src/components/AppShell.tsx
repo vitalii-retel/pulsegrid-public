@@ -71,6 +71,14 @@ export function AppShell() {
                   >
                     Commands
                   </NavLink>
+                  <NavLink
+                    to="/mcp"
+                    className={({ isActive }) =>
+                      `app-nav__link${isActive ? " app-nav__link--active" : ""}`
+                    }
+                  >
+                    MCP / API
+                  </NavLink>
                 </>
               ) : null}
               {status !== "authenticated" ? (

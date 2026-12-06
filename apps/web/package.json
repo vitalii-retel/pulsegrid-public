@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@pulsegrid/design-system": "0.1.0",
     "@pulsegrid/shared": "0.1.0",
     "react": "^19.3.1",

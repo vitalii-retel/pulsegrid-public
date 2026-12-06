@@ -1526,3 +1526,202 @@
     min-width: 0;
   }
 }
+
+/* ==========================================================================
+   Phase 5: MCP / API Setup Page & Live MCP App Widget Sandbox
+   ========================================================================== */
+
+.mcp-top-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pg-space-5);
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .mcp-top-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mcp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-4);
+}
+
+.mcp-token-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-3);
+}
+
+.mcp-token-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pg-space-3);
+}
+
+@media (max-width: 600px) {
+  .mcp-token-form__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mcp-token-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-2);
+}
+
+.mcp-token-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pg-space-3);
+  padding: var(--pg-space-3);
+  border-radius: var(--pg-radius-md);
+  border: 1px solid var(--pg-border-subtle);
+  background: var(--pg-bg-subtle);
+  flex-wrap: wrap;
+}
+
+.mcp-token-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-1);
+  min-inline-size: 0;
+  flex: 1 1 220px;
+}
+
+.mcp-token-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pg-space-3);
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-muted);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.mcp-wrap-token {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.mcp-snippet-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-2);
+}
+
+.mcp-snippet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pg-space-2);
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-muted);
+}
+
+.mcp-code-block {
+  margin: 0;
+  padding: var(--pg-space-3);
+  border-radius: var(--pg-radius-md);
+  border: 1px solid var(--pg-border-subtle);
+  background: var(--pg-bg-subtle);
+  color: var(--pg-text-primary);
+  font-family: var(--pg-font-mono);
+  font-size: var(--pg-raw-text-xs);
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mcp-preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-3);
+}
+
+.mcp-preview-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--pg-space-3);
+  flex-wrap: wrap;
+}
+
+.mcp-preview-toolbar__group {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--pg-space-2);
+  flex-wrap: wrap;
+}
+
+.mcp-preview-device-select {
+  min-width: 220px;
+}
+
+.mcp-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: var(--pg-radius-md);
+  border: 1px solid var(--pg-border-subtle);
+  background: var(--pg-bg-subtle);
+}
+
+.mcp-preview-stage {
+  border-radius: var(--pg-radius-lg);
+  border: 1px solid var(--pg-border-strong);
+  overflow: hidden;
+  background: var(--pg-bg-canvas);
+}
+
+.mcp-preview-iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.mcp-preview-loading {
+  padding: var(--pg-space-8);
+  text-align: center;
+  color: var(--pg-text-muted);
+  font-size: var(--pg-raw-text-sm);
+}
+
+.mcp-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--pg-space-3);
+}
+
+.mcp-catalog-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-2);
+  padding: var(--pg-space-3);
+  border-radius: var(--pg-radius-md);
+  border: 1px solid var(--pg-border-subtle);
+  background: var(--pg-bg-subtle);
+  min-inline-size: 0;
+}
+
+.mcp-catalog-name {
+  font-weight: 600;
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mcp-catalog-desc {
+  margin: 0;
+  font-size: var(--pg-raw-text-xs);
+  color: var(--pg-text-secondary);
+  line-height: 1.45;
+}

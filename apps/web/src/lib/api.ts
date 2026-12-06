@@ -8,6 +8,7 @@ import type {
   CreateDeviceApiKeyInput,
   CreateDeviceCommandInput,
   CreateDeviceInput,
+  CreateMcpAccessTokenInput,
   DeviceApiKeyCreated,
   DeviceApiKeyMetadata,
   DeviceCommandDetail,
@@ -16,6 +17,9 @@ import type {
   IncidentQueryInput,
   IncidentSummary,
   LoginInput,
+  McpAccessTokenCreated,
+  McpAccessTokenMetadata,
+  McpCatalogResponse,
   RegisterInput,
   SimulatorScenarioResult,
   SimulatorScenarioTriggerInput,
@@ -463,6 +467,80 @@ export const pulseGridApi = {
       `/api/v1/workspaces/${workspaceId}/devices/${deviceId}/keys/${keyId}`,
       {
         method: "DELETE",
+      },
+    );
+  },
+
+  getMcpCatalog(workspaceId: string): Promise<McpCatalogResponse> {
+    return requestJson<McpCatalogResponse>(
+      `/api/v1/workspaces/${workspaceId}/mcp/catalog`,
+    );
+  },
+
+  async listMcpTokens(workspaceId: string): Promise<McpAccessTokenMetadata[]> {
+    const res = await requestJson<{ tokens: McpAccessTokenMetadata[] }>(
+      `/api/v1/workspaces/${workspaceId}/mcp/tokens`,
+    );
+    return res.tokens;
+  },
+
+  createMcpToken(
+    workspaceId: string,
+    input: CreateMcpAccessTokenInput,
+  ): Promise<McpAccessTokenCreated> {
+    return requestJson<McpAccessTokenCreated>(
+      `/api/v1/workspaces/${workspaceId}/mcp/tokens`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  async revokeMcpToken(
+    workspaceId: string,
+    tokenId: string,
+  ): Promise<McpAccessTokenMetadata> {
+    const res = await requestJson<{ token: McpAccessTokenMetadata }>(
+      `/api/v1/workspaces/${workspaceId}/mcp/tokens/${tokenId}`,
+      {
+        method: "DELETE",
+      },
+    );
+    return res.token;
+  },
+
+  async getMcpWidgetHtml(
+    workspaceId: string,
+    widgetId: "fleet-status" | "device-card",
+  ): Promise<string> {
+    const response = await fetch(
+      `/api/v1/workspaces/${workspaceId}/mcp/widgets/${widgetId}/html`,
+      {
+        credentials: "include",
+      },
+    );
+    if (!response.ok) {
+      const message = await parseErrorMessage(response);
+      throw new ApiError(response.status, message);
+    }
+    return response.text();
+  },
+
+  previewCallMcpTool(
+    workspaceId: string,
+    name: string,
+    args: Record<string, unknown> = {},
+  ): Promise<{
+    content: Array<{ type: "text"; text: string }>;
+    structuredContent?: Record<string, unknown>;
+    isError?: boolean;
+  }> {
+    return requestJson(
+      `/api/v1/workspaces/${workspaceId}/mcp/preview/call-tool`,
+      {
+        method: "POST",
+        body: JSON.stringify({ name, arguments: args }),
       },
     );
   },

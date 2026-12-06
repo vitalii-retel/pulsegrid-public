@@ -8,6 +8,8 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().trim().min(1).optional(),
   PGLITE_DATA_DIR: z.string().trim().min(1).optional(),
   WEB_ORIGIN: z.string().trim().min(1).default("http://localhost:5173"),
+  MCP_ALLOWED_ORIGINS: z.string().trim().optional(),
+  PULSEGRID_MCP_UI_DIR: z.string().trim().min(1).optional(),
   JWT_SECRET: z.string().min(16).optional(),
   COOKIE_SECURE: z
     .enum(["true", "false"])
@@ -23,6 +25,8 @@ export interface AppConfig {
   databaseUrl?: string;
   pgliteDataDir: string;
   webOrigin: string;
+  mcpAllowedOrigins: string[];
+  mcpUiDistDir?: string;
   jwtSecret: string;
   cookieSecure: boolean;
   accessTokenTtlSeconds: number;
@@ -47,12 +51,19 @@ export function loadAppConfig(
     }
   }
 
+  const extraOrigins = (parsed.MCP_ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
   return {
     nodeEnv: parsed.NODE_ENV,
     port: parsed.PORT,
     databaseUrl: parsed.DATABASE_URL,
     pgliteDataDir: parsed.PGLITE_DATA_DIR ?? ".pglite/dev-db",
     webOrigin: parsed.WEB_ORIGIN,
+    mcpAllowedOrigins: extraOrigins,
+    mcpUiDistDir: parsed.PULSEGRID_MCP_UI_DIR,
     jwtSecret: parsed.JWT_SECRET ?? DEV_JWT_FALLBACK,
     cookieSecure: parsed.COOKIE_SECURE ?? parsed.NODE_ENV === "production",
     accessTokenTtlSeconds: parsed.ACCESS_TOKEN_TTL_SECONDS,
