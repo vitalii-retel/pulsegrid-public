@@ -45,7 +45,7 @@ areas:
 
   - id: api-mcp
     path: apps/api/
-    status: planned
+    status: active
     deployed: true
     requirements: docs/requirements/mcp-interface.yaml
     what: Remote Streamable HTTP MCP Server exposing full headless tool/resource parity and interactive MCP App UI resources.
@@ -59,7 +59,7 @@ areas:
 
   - id: mcp-ui
     path: apps/mcp-ui/
-    status: planned
+    status: active
     deployed: true
     requirements: docs/requirements/mcp-interface.yaml
     what: Lightweight interactive MCP App UI widgets built on packages/design-system for inline rendering inside AI chat clients.

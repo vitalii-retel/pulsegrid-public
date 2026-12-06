@@ -68,6 +68,7 @@ model Workspace {
   alertRules      AlertRule[]
   incidents       Incident[]
   commands        DeviceCommand[]
+  mcpTokens       McpAccessToken[]
   auditLogs       AuditLog[]
 }
 
@@ -83,8 +84,9 @@ model User {
   memberships       Membership[]
   sessions          Session[]
   createdDeviceKeys DeviceApiKey[]  @relation("DeviceApiKeyCreator")
-  requestedCommands DeviceCommand[] @relation("DeviceCommandRequester")
-  auditLogs         AuditLog[]      @relation("AuditActorUser")
+  requestedCommands DeviceCommand[]  @relation("DeviceCommandRequester")
+  mcpTokens         McpAccessToken[]
+  auditLogs         AuditLog[]       @relation("AuditActorUser")
 }
 
 model Membership {
@@ -164,6 +166,25 @@ model DeviceApiKey {
   createdByUser User?     @relation("DeviceApiKeyCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, deviceId])
+}
+
+model McpAccessToken {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  name        String
+  tokenPrefix String
+  tokenHash   String        @unique
+  roleScope   WorkspaceRole
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime      @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, userId])
 }
 
 model TelemetryPoint {

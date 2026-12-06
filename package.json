@@ -7,6 +7,7 @@
   "workspaces": [
     "packages/shared",
     "packages/design-system",
+    "apps/mcp-ui",
     "apps/api",
     "apps/web"
   ],
@@ -20,7 +21,7 @@
     "db:generate": "npm run db:generate --workspace=@pulsegrid/api",
     "db:migrate:deploy": "npm run db:migrate:deploy --workspace=@pulsegrid/api",
     "db:seed": "npm run db:seed --workspace=@pulsegrid/api",
-    "build": "npm run build --workspace=@pulsegrid/shared && npm run build --workspace=@pulsegrid/design-system && npm run build --workspace=@pulsegrid/api && npm run build --workspace=@pulsegrid/web",
+    "build": "npm run build --workspace=@pulsegrid/shared && npm run build --workspace=@pulsegrid/design-system && npm run build --workspace=@pulsegrid/mcp-ui && npm run build --workspace=@pulsegrid/api && npm run build --workspace=@pulsegrid/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "vitest run"

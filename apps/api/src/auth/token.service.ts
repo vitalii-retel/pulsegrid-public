@@ -1,7 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
-import { DEVICE_API_KEY_PREFIX } from "@pulsegrid/shared";
+import {
+  DEVICE_API_KEY_PREFIX,
+  MCP_ACCESS_TOKEN_PREFIX,
+} from "@pulsegrid/shared";
 import { APP_CONFIG_TOKEN, type AppConfig } from "../config/env.js";
 
 export interface AccessTokenClaims {
@@ -13,6 +16,12 @@ export interface GeneratedDeviceApiKey {
   plaintextKey: string;
   keyPrefix: string;
   keyHash: string;
+}
+
+export interface GeneratedMcpAccessToken {
+  plaintextToken: string;
+  tokenPrefix: string;
+  tokenHash: string;
 }
 
 @Injectable()
@@ -71,5 +80,13 @@ export class TokenService {
     const keyPrefix = `${DEVICE_API_KEY_PREFIX}${secretPart.slice(0, 8)}`;
     const keyHash = this.hashToken(plaintextKey);
     return { plaintextKey, keyPrefix, keyHash };
+  }
+
+  generateMcpAccessToken(): GeneratedMcpAccessToken {
+    const secretPart = randomBytes(24).toString("base64url");
+    const plaintextToken = `${MCP_ACCESS_TOKEN_PREFIX}${secretPart}`;
+    const tokenPrefix = `${MCP_ACCESS_TOKEN_PREFIX}${secretPart.slice(0, 8)}`;
+    const tokenHash = this.hashToken(plaintextToken);
+    return { plaintextToken, tokenPrefix, tokenHash };
   }
 }

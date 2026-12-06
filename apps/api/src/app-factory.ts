@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import type { INestApplication } from "@nestjs/common";
+import { RequestMethod, type INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import cookieParser from "cookie-parser";
 import { AppModule } from "./app.module.js";
@@ -7,7 +7,9 @@ import { APP_CONFIG_TOKEN, type AppConfig } from "./config/env.js";
 
 export function configureApp(app: INestApplication, config: AppConfig): void {
   app.use(cookieParser());
-  app.setGlobalPrefix("api/v1");
+  app.setGlobalPrefix("api/v1", {
+    exclude: [{ path: "mcp", method: RequestMethod.ALL }],
+  });
   app.enableCors({
     origin: config.webOrigin,
     credentials: true,

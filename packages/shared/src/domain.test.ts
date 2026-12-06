@@ -30,6 +30,16 @@ import {
   DeviceCommandCompleteSchema,
   UpdateAlertRuleSchema,
 } from "./alerts-commands.js";
+import {
+  CreateMcpAccessTokenSchema,
+  MCP_ACCESS_TOKEN_PREFIX,
+  MCP_APP_MIME_TYPE,
+  MCP_UI_DEVICE_CARD_URI,
+  MCP_UI_FLEET_STATUS_URI,
+  McpDeviceTelemetryInputSchema,
+  McpSendDeviceCommandInputSchema,
+  minWorkspaceRole,
+} from "./mcp.js";
 
 describe("@pulsegrid/shared domain contracts", () => {
   it("validates core domain enums", () => {
@@ -196,5 +206,36 @@ describe("@pulsegrid/shared domain contracts", () => {
       rule: null,
     });
     expect(ruleEvt.type).toBe("alert_rule.updated");
+  });
+
+  it("validates MCP access token schemas, role capping, and MCP tool input contracts", () => {
+    expect(MCP_ACCESS_TOKEN_PREFIX).toBe("pg_mcp_");
+    expect(MCP_APP_MIME_TYPE).toBe("text/html;profile=mcp-app");
+    expect(MCP_UI_FLEET_STATUS_URI).toMatch(/^ui:\/\/pulsegrid\//);
+    expect(MCP_UI_DEVICE_CARD_URI).toMatch(/^ui:\/\/pulsegrid\//);
+
+    const tokenInput = CreateMcpAccessTokenSchema.parse({
+      name: "  Antigravity Local Agent ",
+      roleScope: "VIEWER",
+    });
+    expect(tokenInput.name).toBe("Antigravity Local Agent");
+    expect(tokenInput.roleScope).toBe("VIEWER");
+    expect(tokenInput.expiresInDays).toBe(30);
+
+    expect(minWorkspaceRole("OWNER", "VIEWER")).toBe("VIEWER");
+    expect(minWorkspaceRole("OPERATOR", "OWNER")).toBe("OPERATOR");
+    expect(minWorkspaceRole("VIEWER", "OPERATOR")).toBe("VIEWER");
+
+    const telemetryInput = McpDeviceTelemetryInputSchema.parse({
+      deviceSlug: "esp32-lab-02",
+    });
+    expect(telemetryInput.window).toBe("6h");
+    expect(telemetryInput.limit).toBe(120);
+
+    const cmdInput = McpSendDeviceCommandInputSchema.parse({
+      deviceSlug: "esp32-lab-02",
+      type: "REBOOT",
+    });
+    expect(cmdInput.type).toBe("REBOOT");
   });
 });

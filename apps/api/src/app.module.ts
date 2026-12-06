@@ -11,6 +11,7 @@ import {
 import { DemoModule } from "./demo/demo.module.js";
 import { DevicesModule } from "./devices/devices.module.js";
 import { HealthController } from "./health/health.controller.js";
+import { McpModule } from "./mcp/mcp.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 import { SimulatorModule } from "./simulator/simulator.module.js";
 import { StreamModule } from "./stream/stream.module.js";
@@ -48,6 +49,7 @@ export class AppModule {
         CommandsModule,
         TelemetryModule,
         SimulatorModule,
+        McpModule,
       ],
       controllers: [HealthController],
     };

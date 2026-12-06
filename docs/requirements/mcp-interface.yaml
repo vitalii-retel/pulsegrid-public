@@ -12,7 +12,7 @@ requirements:
     title: Users can operate core PulseGrid workflows entirely via MCP tools and resources with full RBAC parity
     kind: functional
     intent: Enable users to monitor devices, inspect telemetry, manage alert rules, triage incidents, and send device commands directly from an AI chat agent without opening the Web UI.
-    status: draft
+    status: approved
     priority: critical
     rules:
       - id: full-domain-tool-and-resource-coverage
@@ -44,7 +44,7 @@ requirements:
     title: Key MCP tools provide interactive MCP App UI widgets styled with the shared design system
     kind: ux
     intent: Render rich, interactive telemetry charts and action cards directly inside MCP-App-capable AI chat agents while degrading cleanly in text-only clients.
-    status: draft
+    status: approved
     priority: high
     rules:
       - id: interactive-widget-rendering-and-theme-sync
