@@ -4,6 +4,7 @@ import { APP_CONFIG_TOKEN, type AppConfig } from "../config/env.js";
 
 export const ACCESS_COOKIE_NAME = "pg_access";
 export const REFRESH_COOKIE_NAME = "pg_refresh";
+export const GOOGLE_OAUTH_COOKIE_NAME = "pg_google_oauth";
 
 @Injectable()
 export class CookieService {
@@ -44,6 +45,21 @@ export class CookieService {
     res.clearCookie(REFRESH_COOKIE_NAME, {
       ...this.baseOptions(),
       path: "/api/v1/auth",
+    });
+  }
+
+  setGoogleOAuthStateCookie(res: Response, value: string): void {
+    res.cookie(GOOGLE_OAUTH_COOKIE_NAME, value, {
+      ...this.baseOptions(),
+      path: "/api/v1/auth/google",
+      maxAge: 10 * 60 * 1000,
+    });
+  }
+
+  clearGoogleOAuthStateCookie(res: Response): void {
+    res.clearCookie(GOOGLE_OAUTH_COOKIE_NAME, {
+      ...this.baseOptions(),
+      path: "/api/v1/auth/google",
     });
   }
 }

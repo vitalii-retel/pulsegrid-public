@@ -2,6 +2,7 @@ import type {
   AlertRuleQueryInput,
   AlertRuleSummary,
   AuditLogEntry,
+  AuthProvidersResponse,
   AuthSessionResponse,
   CommandQueryInput,
   CreateAlertRuleInput,
@@ -137,6 +138,14 @@ function buildTelemetryQueryString(query: TelemetryQueryInput): string {
 }
 
 export const pulseGridApi = {
+  getAuthProviders(): Promise<AuthProvidersResponse> {
+    return requestJson<AuthProvidersResponse>(
+      "/api/v1/auth/providers",
+      {},
+      false,
+    );
+  },
+
   getSession(): Promise<AuthSessionResponse> {
     return requestJson<AuthSessionResponse>("/api/v1/auth/me");
   },

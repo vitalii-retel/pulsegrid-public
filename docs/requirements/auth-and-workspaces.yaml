@@ -67,3 +67,28 @@ requirements:
         rules:
           - workspace-rbac-enforcement
           - hashed-device-api-keys
+
+  - id: REQ-auth-google-oidc
+    title: Users can sign in with Google via OAuth 2.0 / OIDC with automatic verified-email linking
+    kind: security
+    intent: Offer frictionless single sign-on for any Google account using minimal identity scopes while preserving existing workspace memberships and MCP OAuth redirects.
+    status: approved
+    priority: high
+    rules:
+      - id: google-oidc-login-and-linking
+        rule: >-
+          When Google OAuth is configured, users can authenticate via OAuth 2.0 Authorization Code
+          with PKCE, state, and nonce verification requesting only minimal identity scopes
+          (openid, email, profile). First-time Google users receive a new account and default OWNER
+          workspace; verified Google emails matching an existing account automatically link and sign
+          into that account; Google-only accounts without a password cannot log in with password
+          credentials; and safe relative return paths (including MCP OAuth authorize URLs) are
+          preserved across the callback redirect.
+        examples:
+          - given: A user clicks "Continue with Google" from /login?next=/oauth/authorize?...
+            when: Google redirects back with a valid authorization code and verified email
+            then: HttpOnly session cookies are issued, the user is created or linked, and the browser redirects back to /oauth/authorize?...
+    tests:
+      - id: TEST-auth-google-oidc
+        rules:
+          - google-oidc-login-and-linking

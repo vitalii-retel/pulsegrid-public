@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Inject,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -14,6 +15,7 @@ import type { Response } from "express";
 import {
   LoginSchema,
   RegisterSchema,
+  type AuthProvidersResponse,
   type AuthSessionResponse,
   type LoginInput,
   type RegisterInput,
@@ -29,8 +31,14 @@ import { AuthService, type RequestMeta } from "./auth.service.js";
 import {
   ACCESS_COOKIE_NAME,
   CookieService,
+  GOOGLE_OAUTH_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
 } from "./cookie.service.js";
+import {
+  GoogleOAuthError,
+  GoogleOAuthService,
+  sanitizeNextPath,
+} from "./google-oauth.service.js";
 
 function extractMeta(req: AuthenticatedRequest): RequestMeta {
   const userAgent = req.headers["user-agent"];
@@ -40,12 +48,91 @@ function extractMeta(req: AuthenticatedRequest): RequestMeta {
   };
 }
 
+function buildLoginErrorRedirect(errorCode: string, nextPath?: string): string {
+  const params = new URLSearchParams({ error: errorCode });
+  const safeNext = sanitizeNextPath(nextPath);
+  if (safeNext !== "/") {
+    params.set("next", safeNext);
+  }
+  return `/login?${params.toString()}`;
+}
+
 @Controller("auth")
 export class AuthController {
   constructor(
     @Inject(AuthService) private readonly authService: AuthService,
     @Inject(CookieService) private readonly cookieService: CookieService,
+    @Inject(GoogleOAuthService)
+    private readonly googleOAuthService: GoogleOAuthService,
   ) {}
+
+  @Get("providers")
+  getProviders(): AuthProvidersResponse {
+    return {
+      google: this.googleOAuthService.isEnabled(),
+    };
+  }
+
+  @Get("google")
+  async startGoogleAuth(
+    @Query("next") next: string | undefined,
+    @Res() res: Response,
+  ): Promise<void> {
+    if (!this.googleOAuthService.isEnabled()) {
+      res.redirect(
+        HttpStatus.FOUND,
+        buildLoginErrorRedirect("google_not_configured", next),
+      );
+      return;
+    }
+
+    const { url, stateCookieValue } =
+      await this.googleOAuthService.createAuthorizationRequest(next);
+    this.cookieService.setGoogleOAuthStateCookie(res, stateCookieValue);
+    res.redirect(HttpStatus.FOUND, url);
+  }
+
+  @Get("google/callback")
+  async handleGoogleCallback(
+    @Query("code") code: string | undefined,
+    @Query("state") state: string | undefined,
+    @Query("error") error: string | undefined,
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+  ): Promise<void> {
+    const stateCookie = req.cookies?.[GOOGLE_OAUTH_COOKIE_NAME];
+    this.cookieService.clearGoogleOAuthStateCookie(res);
+
+    try {
+      const { profile, nextPath } =
+        await this.googleOAuthService.verifyCallbackAndExchange({
+          code,
+          state,
+          error,
+          stateCookie,
+        });
+
+      const result = await this.authService.authenticateWithGoogle(
+        profile,
+        extractMeta(req),
+        nextPath,
+      );
+      this.cookieService.setAuthCookies(res, result);
+      res.redirect(HttpStatus.FOUND, nextPath);
+    } catch (err) {
+      if (err instanceof GoogleOAuthError) {
+        res.redirect(
+          HttpStatus.FOUND,
+          buildLoginErrorRedirect(err.code, err.nextPath),
+        );
+        return;
+      }
+      res.redirect(
+        HttpStatus.FOUND,
+        buildLoginErrorRedirect("google_auth_failed"),
+      );
+    }
+  }
 
   @Post("register")
   @HttpCode(HttpStatus.CREATED)

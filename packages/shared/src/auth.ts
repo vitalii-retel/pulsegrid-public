@@ -82,6 +82,11 @@ export const AuthSessionResponseSchema = z.object({
 });
 export type AuthSessionResponse = z.infer<typeof AuthSessionResponseSchema>;
 
+export const AuthProvidersResponseSchema = z.object({
+  google: z.boolean(),
+});
+export type AuthProvidersResponse = z.infer<typeof AuthProvidersResponseSchema>;
+
 export const CreateWorkspaceSchema = z.object({
   name: z
     .string()

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Alert,
@@ -17,10 +17,22 @@ import {
   useToast,
 } from "@pulsegrid/design-system";
 import { useAuth } from "../auth/AuthContext.js";
-import { ApiError } from "../lib/api.js";
+import { ApiError, pulseGridApi } from "../lib/api.js";
 import { parseEnumParam, useUrlState } from "../lib/url-state.js";
 
 const LOGIN_TABS = ["signin", "register"] as const;
+
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  google_cancelled: "Google sign-in was cancelled.",
+  google_state_invalid:
+    "Your Google sign-in session expired. Please try again.",
+  google_unverified_email:
+    "Your Google account email address must be verified to sign in.",
+  google_account_conflict:
+    "This email is already linked to a different Google account.",
+  google_not_configured: "Google sign-in is not enabled on this server.",
+  google_auth_failed: "Unable to complete Google sign-in. Please try again.",
+};
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -43,7 +55,38 @@ export function LoginPage() {
   };
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+  const oauthErrorCode = searchParams.get("error");
+  const oauthErrorMessage = oauthErrorCode
+    ? (OAUTH_ERROR_MESSAGES[oauthErrorCode] ??
+      OAUTH_ERROR_MESSAGES.google_auth_failed)
+    : null;
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void pulseGridApi
+      .getAuthProviders()
+      .then((providers) => {
+        if (!cancelled) {
+          setGoogleEnabled(Boolean(providers?.google));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGoogleEnabled(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const displayedError = errorMessage ?? oauthErrorMessage;
+  const googleAuthHref =
+    postLoginTarget === "/"
+      ? "/api/v1/auth/google"
+      : `/api/v1/auth/google?next=${encodeURIComponent(postLoginTarget)}`;
 
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -164,9 +207,36 @@ export function LoginPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {errorMessage ? (
+          {displayedError ? (
             <div className="auth-alert">
-              <Alert tone="error" title="Authentication error" description={errorMessage} />
+              <Alert
+                tone="error"
+                title="Authentication error"
+                description={displayedError}
+              />
+            </div>
+          ) : null}
+
+          {googleEnabled ? (
+            <div className="auth-sso">
+              <a
+                href={googleAuthHref}
+                className="pg-btn pg-btn--secondary pg-btn--md auth-google-btn"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  fill="currentColor"
+                >
+                  <path d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.48-1.74 4.35-5.27 4.35-3.17 0-5.76-2.62-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 4.1 14.68 3.2 12.17 3.2 7.21 3.2 3.2 7.21 3.2 12.17s4.01 8.97 8.97 8.97c5.18 0 8.62-3.64 8.62-8.77 0-.59-.06-1.04-.14-1.27Z" />
+                </svg>
+                Continue with Google
+              </a>
+              <div className="auth-divider" role="separator">
+                <span>or continue with email</span>
+              </div>
             </div>
           ) : null}
 

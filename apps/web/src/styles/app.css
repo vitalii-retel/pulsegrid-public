@@ -541,6 +541,37 @@
   margin-bottom: var(--pg-space-4);
 }
 
+.auth-sso {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-4);
+  margin-bottom: var(--pg-space-4);
+}
+
+.auth-google-btn {
+  width: 100%;
+  justify-content: center;
+  gap: var(--pg-space-2);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--pg-space-3);
+  color: var(--pg-text-muted);
+  font-size: var(--pg-raw-text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--pg-border-subtle);
+}
+
 .workspace-switcher {
   min-width: 16rem;
 }

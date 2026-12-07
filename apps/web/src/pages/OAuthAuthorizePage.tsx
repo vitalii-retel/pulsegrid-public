@@ -38,6 +38,26 @@ export function OAuthAuthorizePage() {
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void pulseGridApi
+      .getAuthProviders()
+      .then((providers) => {
+        if (!cancelled) {
+          setGoogleEnabled(Boolean(providers?.google));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGoogleEnabled(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const queryString = searchParams.toString();
   const loadingContext = loadedQuery !== queryString;
@@ -213,6 +233,7 @@ export function OAuthAuthorizePage() {
 
   const nextUrl = `${location.pathname}${location.search}`;
   const loginLink = `/login?next=${encodeURIComponent(nextUrl)}`;
+  const googleAuthHref = `/api/v1/auth/google?next=${encodeURIComponent(nextUrl)}`;
 
   return (
     <div className="auth-layout">
@@ -251,6 +272,14 @@ export function OAuthAuthorizePage() {
                 <Link to={loginLink} className="pg-btn pg-btn--primary pg-btn--md">
                   Sign In to PulseGrid
                 </Link>
+                {googleEnabled ? (
+                  <a
+                    href={googleAuthHref}
+                    className="pg-btn pg-btn--secondary pg-btn--md"
+                  >
+                    Continue with Google
+                  </a>
+                ) : null}
                 <Button
                   type="button"
                   variant="secondary"
