@@ -67,6 +67,23 @@ async function parseErrorMessage(response: Response): Promise<string> {
   return `Request failed (${response.status})`;
 }
 
+let refreshInFlight: Promise<boolean> | null = null;
+
+export function refreshAuthSession(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch("/api/v1/auth/refresh", {
+      method: "POST",
+      credentials: "include",
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
 async function requestJson<T>(
   path: string,
   init: RequestInit = {},
@@ -86,13 +103,10 @@ async function requestJson<T>(
   if (
     response.status === 401 &&
     allowRefresh &&
-    !path.startsWith("/api/v1/auth/")
+    path !== "/api/v1/auth/refresh"
   ) {
-    const refreshResponse = await fetch("/api/v1/auth/refresh", {
-      method: "POST",
-      credentials: "include",
-    });
-    if (refreshResponse.ok) {
+    const refreshed = await refreshAuthSession();
+    if (refreshed) {
       return requestJson<T>(path, init, false);
     }
   }
@@ -124,7 +138,7 @@ function buildTelemetryQueryString(query: TelemetryQueryInput): string {
 
 export const pulseGridApi = {
   getSession(): Promise<AuthSessionResponse> {
-    return requestJson<AuthSessionResponse>("/api/v1/auth/me", {}, false);
+    return requestJson<AuthSessionResponse>("/api/v1/auth/me");
   },
 
   register(input: RegisterInput): Promise<AuthSessionResponse> {
@@ -517,12 +531,18 @@ export const pulseGridApi = {
     workspaceId: string,
     widgetId: "fleet-status" | "device-card",
   ): Promise<string> {
-    const response = await fetch(
-      `/api/v1/workspaces/${workspaceId}/mcp/widgets/${widgetId}/html`,
-      {
-        credentials: "include",
-      },
-    );
+    const url = `/api/v1/workspaces/${workspaceId}/mcp/widgets/${widgetId}/html`;
+    let response = await fetch(url, {
+      credentials: "include",
+    });
+    if (response.status === 401) {
+      const refreshed = await refreshAuthSession();
+      if (refreshed) {
+        response = await fetch(url, {
+          credentials: "include",
+        });
+      }
+    }
     if (!response.ok) {
       const message = await parseErrorMessage(response);
       throw new ApiError(response.status, message);
