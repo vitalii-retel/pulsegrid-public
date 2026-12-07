@@ -48,6 +48,7 @@ export default defineConfig({
           name: "api",
           globals: false,
           environment: "node",
+          fileParallelism: false,
           hookTimeout: 30_000,
           testTimeout: 30_000,
           include: ["apps/api/src/**/*.test.ts"],
