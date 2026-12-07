@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { WorkspaceStreamEvent } from "@pulsegrid/shared";
+import { refreshAuthSession } from "../lib/api.js";
 
 export type StreamConnectionState =
   | "connecting"
@@ -19,6 +20,7 @@ export function useWorkspaceStream(
     onEventRef.current = onEvent;
   }, [onEvent]);
 
+  const [reconnectTick, setReconnectTick] = useState(0);
   const [streamState, setStreamState] = useState<{
     workspaceId: string | null;
     state: StreamConnectionState;
@@ -37,10 +39,14 @@ export function useWorkspaceStream(
       return;
     }
 
+    let cancelled = false;
+    let triedAuthRefresh = false;
+
     const url = `/api/v1/stream?workspaceId=${encodeURIComponent(workspaceId)}`;
     const source = new EventSource(url, { withCredentials: true });
 
     source.onopen = () => {
+      triedAuthRefresh = false;
       setStreamState((prev) => ({
         workspaceId,
         state: "live",
@@ -65,18 +71,31 @@ export function useWorkspaceStream(
     };
 
     source.onerror = () => {
+      const closed = source.readyState === EventSource.CLOSED;
       setStreamState((prev) => ({
         workspaceId,
-        state:
-          source.readyState === EventSource.CLOSED ? "offline" : "reconnecting",
+        state: closed ? "offline" : "reconnecting",
         lastEventAt: prev.workspaceId === workspaceId ? prev.lastEventAt : null,
       }));
+
+      if (!triedAuthRefresh) {
+        triedAuthRefresh = true;
+        void refreshAuthSession().then((refreshed) => {
+          if (cancelled || !refreshed) {
+            return;
+          }
+          if (source.readyState === EventSource.CLOSED) {
+            setReconnectTick((tick) => tick + 1);
+          }
+        });
+      }
     };
 
     return () => {
+      cancelled = true;
       source.close();
     };
-  }, [workspaceId]);
+  }, [workspaceId, reconnectTick]);
 
   if (!canConnect) {
     return { connectionState: "offline", lastEventAt: null };
