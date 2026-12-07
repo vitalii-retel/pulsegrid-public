@@ -1,7 +1,10 @@
 name: Build and Deploy
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Verify"]
+    types:
+      - completed
     branches:
       - main
   workflow_dispatch:
@@ -19,72 +22,38 @@ env:
   WEB_IMAGE: ghcr.io/vitalii-retel/pulsegrid-web
 
 jobs:
-  verify:
-    if: github.repository == 'vitalii-retel/pulsegrid'
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: pulsegrid
-          POSTGRES_PASSWORD: pulsegrid
-          POSTGRES_DB: pulsegrid_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U pulsegrid -d pulsegrid_test"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=10
-
-    env:
-      DATABASE_URL: postgresql://pulsegrid:pulsegrid@127.0.0.1:5432/pulsegrid_test?schema=public
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "26"
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install Python verification dependencies
-        run: python3 -m pip install --quiet pyyaml jsonschema
-
-      - name: Install workspace dependencies
-        run: npm ci
-
-      - name: Generate Prisma client and deploy PostgreSQL migrations
-        run: |
-          npm run db:generate
-          npm run db:migrate:deploy
-
-      - name: Run repository verification
-        run: ./scripts/verify.sh
-
   build-and-push:
-    needs: verify
-    if: github.repository == 'vitalii-retel/pulsegrid'
+    if: >-
+      github.repository == 'vitalii-retel/pulsegrid' &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.conclusion == 'success'
+        )
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     outputs:
       image_tag: ${{ steps.tag.outputs.image_tag }}
+      target_sha: ${{ steps.tag.outputs.target_sha }}
 
     steps:
-      - name: Checkout repository
+      - name: Checkout verified commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - name: Compute immutable image tag
         id: tag
-        run: echo "image_tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        env:
+          TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          echo "target_sha=${TARGET_SHA}" >> "$GITHUB_OUTPUT"
+          echo "image_tag=sha-${TARGET_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -122,7 +91,9 @@ jobs:
 
   deploy:
     needs: build-and-push
-    if: github.repository == 'vitalii-retel/pulsegrid' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'vitalii-retel/pulsegrid' &&
+      (github.event_name == 'workflow_run' || github.ref == 'refs/heads/main')
     runs-on: [self-hosted, linux, proxmox]
     environment:
       name: production
@@ -135,6 +106,7 @@ jobs:
       - name: Checkout deployment config
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.build-and-push.outputs.target_sha }}
           sparse-checkout: |
             deploy
 
