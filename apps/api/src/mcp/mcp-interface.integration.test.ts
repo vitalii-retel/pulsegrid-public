@@ -529,13 +529,15 @@ describe("Remote MCP Server, PAT Security & MCP App Widgets (Phase 5)", () => {
       .send({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
       .expect(401);
     expect(unauthRes.headers["www-authenticate"]).toContain(
-      'resource_metadata="http://localhost:5173/.well-known/oauth-protected-resource"',
+      'resource_metadata="http://localhost:5173/.well-known/oauth-protected-resource/mcp"',
     );
 
     // 2. Protected Resource Metadata & Authorization Server Metadata
     const prmRes = await request(httpServer)
       .get("/.well-known/oauth-protected-resource")
       .expect(200);
+    expect(prmRes.headers["access-control-allow-origin"]).toBe("*");
+    expect(prmRes.headers["access-control-allow-credentials"]).toBeUndefined();
     expect(prmRes.body.resource).toBe("http://localhost:5173/mcp");
     expect(prmRes.body.authorization_servers).toEqual([
       "http://localhost:5173",
