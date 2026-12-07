@@ -39,6 +39,9 @@ export async function createIntegrationTestApp(): Promise<TestAppContext> {
     simulator.onModuleDestroy();
     const db = prisma.client;
     await db.auditLog.deleteMany();
+    await db.mcpOAuthAuthorizationCode.deleteMany();
+    await db.mcpOAuthRefreshToken.deleteMany();
+    await db.mcpOAuthClient.deleteMany();
     await db.mcpAccessToken.deleteMany();
     await db.deviceCommand.deleteMany();
     await db.incident.deleteMany();

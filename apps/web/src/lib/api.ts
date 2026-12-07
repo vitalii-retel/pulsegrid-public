@@ -20,6 +20,9 @@ import type {
   McpAccessTokenCreated,
   McpAccessTokenMetadata,
   McpCatalogResponse,
+  McpOAuthApproveInput,
+  McpOAuthApproveResponse,
+  McpOAuthAuthorizeContextResponse,
   RegisterInput,
   SimulatorScenarioResult,
   SimulatorScenarioTriggerInput,
@@ -543,5 +546,24 @@ export const pulseGridApi = {
         body: JSON.stringify({ name, arguments: args }),
       },
     );
+  },
+
+  getMcpOAuthAuthorizeContext(
+    query: URLSearchParams,
+  ): Promise<McpOAuthAuthorizeContextResponse> {
+    return requestJson<McpOAuthAuthorizeContextResponse>(
+      `/api/v1/mcp/oauth/authorize-context?${query.toString()}`,
+      {},
+      false,
+    );
+  },
+
+  approveMcpOAuth(
+    input: McpOAuthApproveInput,
+  ): Promise<McpOAuthApproveResponse> {
+    return requestJson<McpOAuthApproveResponse>(`/api/v1/mcp/oauth/approve`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
   },
 };

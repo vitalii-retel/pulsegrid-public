@@ -27,13 +27,17 @@ requirements:
             then: The agent invokes MCP tools that return telemetry data and transition the incident to ACKNOWLEDGED without the user opening the Web UI
       - id: mcp-auth-rbac-and-live-sync
         rule: >-
-          Every MCP call authenticates to a scoped workspace principal, enforces the same RBAC rules
-          and audit logging (tagged with channel=mcp) as the REST API, and emits live SSE events so
-          any open Web Console reflects agent-driven changes immediately.
+          Every MCP call authenticates to a scoped workspace principal (via either a scoped Personal Access Token
+          or an OAuth 2.1 PKCE access token discovered via RFC 9728 / RFC 8414 metadata and Dynamic Client Registration),
+          enforces the same RBAC rules and audit logging (tagged with channel=mcp) as the REST API, and emits live SSE
+          events so any open Web Console reflects agent-driven changes immediately.
         examples:
           - given: A VIEWER-scoped MCP token attempts to invoke send_device_command
             when: The MCP server handles the tool call
             then: The call is rejected with an authorization error and no command is queued
+          - given: A remote AI chat agent (such as ChatGPT) connects to /mcp without a pre-configured token
+            when: The agent receives 401 with resource_metadata and completes OAuth 2.1 DCR + PKCE authorization
+            then: The agent receives a workspace- and role-scoped access token and refresh token for /mcp
     tests:
       - id: TEST-mcp-headless-parity
         rules:

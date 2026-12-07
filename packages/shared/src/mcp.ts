@@ -478,3 +478,47 @@ export const McpCatalogResponseSchema = z.object({
   widgets: z.array(McpWidgetDescriptorSchema),
 });
 export type McpCatalogResponse = z.infer<typeof McpCatalogResponseSchema>;
+
+/* ---------- MCP OAuth 2.1 Contracts ---------- */
+
+export const MCP_OAUTH_SCOPES = [
+  "mcp:viewer",
+  "mcp:operator",
+  "mcp:owner",
+] as const;
+export type McpOAuthScope = (typeof MCP_OAUTH_SCOPES)[number];
+
+export const McpOAuthAuthorizeContextResponseSchema = z.object({
+  clientId: z.string().min(1),
+  clientName: z.string().min(1),
+  redirectUri: z.string().url(),
+  redirectHost: z.string().min(1),
+  scope: z.string().min(1),
+  requestedRoleScope: WorkspaceRoleSchema,
+  state: z.string().nullable(),
+  resource: z.string().nullable(),
+  issuer: z.string().url(),
+});
+export type McpOAuthAuthorizeContextResponse = z.infer<
+  typeof McpOAuthAuthorizeContextResponseSchema
+>;
+
+export const McpOAuthApproveInputSchema = z.object({
+  clientId: z.string().trim().min(1),
+  redirectUri: z.string().trim().url(),
+  codeChallenge: z.string().trim().min(43).max(128),
+  codeChallengeMethod: z.literal("S256"),
+  workspaceId: z.string().trim().min(1),
+  roleScope: WorkspaceRoleSchema,
+  state: z.string().max(512).optional(),
+  scope: z.string().max(256).optional(),
+  resource: z.string().max(512).optional(),
+});
+export type McpOAuthApproveInput = z.infer<typeof McpOAuthApproveInputSchema>;
+
+export const McpOAuthApproveResponseSchema = z.object({
+  redirectUrl: z.string().url(),
+});
+export type McpOAuthApproveResponse = z.infer<
+  typeof McpOAuthApproveResponseSchema
+>;

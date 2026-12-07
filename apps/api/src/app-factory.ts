@@ -28,7 +28,28 @@ export function configureApp(app: INestApplication, config: AppConfig): void {
 
   app.use(cookieParser());
   app.setGlobalPrefix("api/v1", {
-    exclude: [{ path: "mcp", method: RequestMethod.ALL }],
+    exclude: [
+      { path: "mcp", method: RequestMethod.ALL },
+      {
+        path: ".well-known/oauth-protected-resource",
+        method: RequestMethod.ALL,
+      },
+      {
+        path: ".well-known/oauth-protected-resource/mcp",
+        method: RequestMethod.ALL,
+      },
+      {
+        path: ".well-known/oauth-authorization-server",
+        method: RequestMethod.ALL,
+      },
+      {
+        path: ".well-known/openid-configuration",
+        method: RequestMethod.ALL,
+      },
+      { path: "oauth/register", method: RequestMethod.ALL },
+      { path: "oauth/token", method: RequestMethod.ALL },
+      { path: "oauth/revoke", method: RequestMethod.ALL },
+    ],
   });
   app.enableCors({
     origin: config.webOrigin,
