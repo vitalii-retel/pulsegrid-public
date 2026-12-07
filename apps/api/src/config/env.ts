@@ -24,7 +24,17 @@ const EnvSchema = z.object({
   TRUST_PROXY: booleanFlagSchema,
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).default(900),
   REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).default(604_800),
+  GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  GOOGLE_CLIENT_SECRET_FILE: z.string().trim().min(1).optional(),
+  GOOGLE_REDIRECT_URI: z.string().trim().url().optional(),
 });
+
+export interface GoogleOAuthConfig {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+}
 
 export interface AppConfig {
   nodeEnv: "development" | "test" | "production";
@@ -40,6 +50,7 @@ export interface AppConfig {
   trustProxy: boolean;
   accessTokenTtlSeconds: number;
   refreshTokenTtlSeconds: number;
+  googleOAuth?: GoogleOAuthConfig;
 }
 
 const DEV_JWT_FALLBACK =
@@ -78,6 +89,24 @@ export function loadAppConfig(
   const jwtSecretFromEnv = parsed.JWT_SECRET_FILE
     ? readSecretFile(parsed.JWT_SECRET_FILE, "JWT_SECRET_FILE")
     : parsed.JWT_SECRET;
+
+  const googleClientSecret = parsed.GOOGLE_CLIENT_SECRET_FILE
+    ? readSecretFile(
+        parsed.GOOGLE_CLIENT_SECRET_FILE,
+        "GOOGLE_CLIENT_SECRET_FILE",
+      )
+    : parsed.GOOGLE_CLIENT_SECRET;
+
+  const googleOAuth: GoogleOAuthConfig | undefined =
+    parsed.GOOGLE_CLIENT_ID && googleClientSecret
+      ? {
+          clientId: parsed.GOOGLE_CLIENT_ID,
+          clientSecret: googleClientSecret,
+          redirectUri:
+            parsed.GOOGLE_REDIRECT_URI ??
+            `${parsed.WEB_ORIGIN.replace(/\/+$/, "")}/api/v1/auth/google/callback`,
+        }
+      : undefined;
 
   const resolvedDatabaseUrl = overrides.databaseUrl ?? databaseUrl;
   const resolvedJwtSecret = overrides.jwtSecret ?? jwtSecretFromEnv;
@@ -119,6 +148,7 @@ export function loadAppConfig(
     trustProxy: parsed.TRUST_PROXY ?? parsed.NODE_ENV === "production",
     accessTokenTtlSeconds: parsed.ACCESS_TOKEN_TTL_SECONDS,
     refreshTokenTtlSeconds: parsed.REFRESH_TOKEN_TTL_SECONDS,
+    googleOAuth,
     ...overrides,
   };
 }

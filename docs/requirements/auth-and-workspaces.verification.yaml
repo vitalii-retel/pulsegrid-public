@@ -13,3 +13,9 @@ verifications:
     tier: integration
     ref: "apps/api/src/auth/auth-and-workspaces.integration.test.ts :: TEST-auth-rbac-and-device-keys: enforces OWNER/OPERATOR/VIEWER workspace RBAC, blocks cross-workspace access, and hashes/revokes pg_dev_ device API keys"
     notes: Verifies OWNER/OPERATOR/VIEWER permission matrix, last-owner protection, cross-workspace resource ID rejection, one-time plaintext pg_dev_ key issuance, SHA-256 hash-only persistence, immediate revocation enforcement on Bearer auth, and audit logging.
+
+  - testId: TEST-auth-google-oidc
+    runner: vitest
+    tier: integration
+    ref: "apps/api/src/auth/auth-and-workspaces.integration.test.ts :: TEST-auth-google-oidc: signs in new Google users, auto-links verified existing accounts, blocks password login for Google-only accounts, and preserves MCP OAuth next redirects"
+    notes: Verifies Google OAuth 2.0 Authorization Code + PKCE + state/nonce cookie protection, minimal openid/email/profile scopes, first-time user + OWNER workspace provisioning, automatic verified-email linking, rejection of unverified emails and password login on Google-only accounts, and safe next-path preservation including MCP OAuth redirects.

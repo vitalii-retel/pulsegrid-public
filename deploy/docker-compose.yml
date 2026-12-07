@@ -22,10 +22,13 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-true}
       DATABASE_URL_FILE: /run/secrets/database_url
       JWT_SECRET_FILE: /run/secrets/jwt_secret
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google_client_secret
       NPM_CONFIG_CACHE: /tmp/.npm
     secrets:
       - database_url
       - jwt_secret
+      - google_client_secret
     networks:
       - pulsegrid_internal
     expose:
@@ -77,6 +80,8 @@ secrets:
     file: ${SECRETS_DIR:-/opt/pulsegrid/secrets}/database_url
   jwt_secret:
     file: ${SECRETS_DIR:-/opt/pulsegrid/secrets}/jwt_secret
+  google_client_secret:
+    file: ${SECRETS_DIR:-/opt/pulsegrid/secrets}/google_client_secret
 
 networks:
   pulsegrid_internal:

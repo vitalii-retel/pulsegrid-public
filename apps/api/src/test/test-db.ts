@@ -1,5 +1,6 @@
 import type { INestApplication } from "@nestjs/common";
 import { createPulseGridApp } from "../app-factory.js";
+import type { AppConfig } from "../config/env.js";
 import {
   startEmbeddedPGlite,
   type PGliteServerHandle,
@@ -14,7 +15,9 @@ export interface TestAppContext {
   close: () => Promise<void>;
 }
 
-export async function createIntegrationTestApp(): Promise<TestAppContext> {
+export async function createIntegrationTestApp(
+  overrides: Partial<AppConfig> = {},
+): Promise<TestAppContext> {
   let pglite: PGliteServerHandle | null = null;
   let databaseUrl = process.env.DATABASE_URL;
 
@@ -29,6 +32,7 @@ export async function createIntegrationTestApp(): Promise<TestAppContext> {
     jwtSecret: "pulsegrid-integration-test-jwt-secret-32chars",
     cookieSecure: false,
     webOrigin: "http://localhost:5173",
+    ...overrides,
   });
 
   await app.init();

@@ -183,4 +183,52 @@ describe("Web Auth & One-Click Demo Workspace flow", () => {
       expect.objectContaining({ method: "POST", credentials: "include" }),
     );
   });
+
+  it("renders Continue with Google preserving next path and shows OAuth error messages", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+
+      if (url === "/api/v1/auth/me") {
+        return new Response(JSON.stringify({ message: "Unauthorized" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      if (url === "/api/v1/auth/providers") {
+        return new Response(JSON.stringify({ google: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      return new Response("Not Found", { status: 404 });
+    });
+
+    render(
+      <ThemeProvider>
+        <ToastProvider>
+          <MemoryRouter
+            initialEntries={[
+              "/login?error=google_cancelled&next=%2Foauth%2Fauthorize%3Fclient_id%3Dabc",
+            ]}
+          >
+            <AppRoutes />
+          </MemoryRouter>
+        </ToastProvider>
+      </ThemeProvider>,
+    );
+
+    expect(
+      await screen.findByText("Google sign-in was cancelled."),
+    ).toBeInTheDocument();
+
+    const googleLink = await screen.findByRole("link", {
+      name: "Continue with Google",
+    });
+    expect(googleLink).toHaveAttribute(
+      "href",
+      "/api/v1/auth/google?next=%2Foauth%2Fauthorize%3Fclient_id%3Dabc",
+    );
+  });
 });

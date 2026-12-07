@@ -15,6 +15,10 @@ import type { UserPrincipal } from "../common/auth/principals.js";
 import { APP_CONFIG_TOKEN, type AppConfig } from "../config/env.js";
 import { DemoSeedService } from "../demo/demo-seed.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import {
+  GoogleOAuthError,
+  type GoogleProfile,
+} from "./google-oauth.service.js";
 import { PasswordService } from "./password.service.js";
 import { TokenService } from "./token.service.js";
 
@@ -130,7 +134,7 @@ export class AuthService {
       where: { email: input.email },
     });
 
-    if (!user) {
+    if (!user || !user.passwordHash) {
       await this.passwordService.verifyDummy(input.password);
       throw new UnauthorizedException(GENERIC_AUTH_ERROR);
     }
@@ -153,6 +157,113 @@ export class AuthService {
       action: "auth.logged_in",
       targetType: "session",
       targetId: tokens.sessionId,
+    });
+
+    return {
+      sessionResponse,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    };
+  }
+
+  async authenticateWithGoogle(
+    profile: GoogleProfile,
+    meta: RequestMeta = {},
+    nextPath = "/",
+  ): Promise<AuthTokenBundle> {
+    if (!profile.emailVerified) {
+      throw new GoogleOAuthError(
+        "google_unverified_email",
+        "Your Google account email address must be verified to sign in.",
+        nextPath,
+      );
+    }
+
+    const db = this.prisma.client;
+    const normalizedEmail = profile.email.trim().toLowerCase();
+
+    let user = await db.user.findUnique({
+      where: { googleSub: profile.sub },
+    });
+
+    let preferredWorkspaceId: string | undefined;
+    let auditAction = "auth.google_logged_in";
+
+    if (!user) {
+      const existingByEmail = await db.user.findUnique({
+        where: { email: normalizedEmail },
+      });
+
+      if (existingByEmail) {
+        if (
+          existingByEmail.googleSub &&
+          existingByEmail.googleSub !== profile.sub
+        ) {
+          throw new GoogleOAuthError(
+            "google_account_conflict",
+            "This email is already linked to a different Google account.",
+            nextPath,
+          );
+        }
+
+        user = await db.user.update({
+          where: { id: existingByEmail.id },
+          data: { googleSub: profile.sub },
+        });
+        auditAction = "auth.google_linked";
+      } else {
+        const workspaceName = `${profile.name}'s Workspace`;
+        const workspaceSlug = slugifyWorkspace(workspaceName);
+
+        const created = await db.$transaction(async (tx) => {
+          const createdUser = await tx.user.create({
+            data: {
+              email: normalizedEmail,
+              name: profile.name,
+              passwordHash: null,
+              googleSub: profile.sub,
+              isDemo: false,
+            },
+          });
+
+          const createdWorkspace = await tx.workspace.create({
+            data: {
+              slug: workspaceSlug,
+              name: workspaceName,
+              isDemo: false,
+            },
+          });
+
+          await tx.membership.create({
+            data: {
+              workspaceId: createdWorkspace.id,
+              userId: createdUser.id,
+              role: "OWNER",
+            },
+          });
+
+          return { user: createdUser, workspace: createdWorkspace };
+        });
+
+        user = created.user;
+        preferredWorkspaceId = created.workspace.id;
+        auditAction = "auth.google_registered";
+      }
+    }
+
+    const tokens = await this.issueSession(user.id, meta);
+    const sessionResponse = await this.getSessionResponse(
+      user.id,
+      preferredWorkspaceId,
+    );
+
+    await this.auditService.record({
+      workspaceId: sessionResponse.activeWorkspaceId,
+      actorUserId: user.id,
+      channel: "web",
+      action: auditAction,
+      targetType: "user",
+      targetId: user.id,
     });
 
     return {

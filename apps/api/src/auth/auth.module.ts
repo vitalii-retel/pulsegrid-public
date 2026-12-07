@@ -4,6 +4,7 @@ import { AuthCookieGuard } from "./auth-cookie.guard.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
 import { CookieService } from "./cookie.service.js";
+import { GoogleOAuthService } from "./google-oauth.service.js";
 import { PasswordService } from "./password.service.js";
 import { TokenService } from "./token.service.js";
 
@@ -15,6 +16,7 @@ import { TokenService } from "./token.service.js";
     PasswordService,
     TokenService,
     CookieService,
+    GoogleOAuthService,
     AuthService,
     AuthCookieGuard,
   ],
@@ -22,6 +24,7 @@ import { TokenService } from "./token.service.js";
     PasswordService,
     TokenService,
     CookieService,
+    GoogleOAuthService,
     AuthService,
     AuthCookieGuard,
   ],
