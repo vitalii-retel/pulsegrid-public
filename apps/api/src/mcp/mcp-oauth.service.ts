@@ -137,7 +137,7 @@ export class McpOAuthService {
   }
 
   getProtectedResourceMetadataUrl(): string {
-    return `${this.getCanonicalOrigin()}/.well-known/oauth-protected-resource`;
+    return `${this.getCanonicalOrigin()}/.well-known/oauth-protected-resource/mcp`;
   }
 
   getProtectedResourceMetadata() {

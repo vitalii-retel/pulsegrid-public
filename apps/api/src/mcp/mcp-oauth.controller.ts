@@ -6,6 +6,7 @@ import {
 } from "./mcp-oauth.service.js";
 
 function applyPublicOAuthHeaders(res: Response, methods = "GET, POST, OPTIONS") {
+  res.removeHeader("Access-Control-Allow-Credentials");
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", methods);
   res.setHeader(
