@@ -215,7 +215,7 @@ function renderAtMcp() {
   return render(
     <ThemeProvider>
       <ToastProvider>
-        <MemoryRouter initialEntries={["/mcp"]}>
+        <MemoryRouter initialEntries={["/mcp-setup"]}>
           <AppRoutes />
         </MemoryRouter>
       </ToastProvider>
@@ -232,7 +232,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("McpSetupPage (/mcp)", () => {
+describe("McpSetupPage (/mcp-setup)", () => {
   it("creates and revokes scoped MCP tokens, shows copy-once plaintext secret, and renders live capability catalog & widget preview", async () => {
     const user = userEvent.setup();
     setupMcpApiMocks("OWNER");

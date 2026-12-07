@@ -187,19 +187,23 @@ export function McpSetupPage() {
     );
   }
 
+  const isLocalDev =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1");
   const endpointUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/mcp`
       : "http://localhost:3001/mcp";
-  const directApiEndpoint = "http://localhost:3001/mcp";
+  const primaryEndpoint = isLocalDev ? "http://localhost:3001/mcp" : endpointUrl;
   const displayToken = createdToken?.plaintext ?? "<YOUR_PG_MCP_TOKEN>";
 
   const mcpJsonConfig = JSON.stringify(
     {
       mcpServers: {
         pulsegrid: {
-          serverUrl: directApiEndpoint,
-          url: directApiEndpoint,
+          serverUrl: primaryEndpoint,
+          url: primaryEndpoint,
           headers: {
             Authorization: `Bearer ${displayToken}`,
           },
@@ -210,7 +214,7 @@ export function McpSetupPage() {
     2,
   );
 
-  const claudeCodeCommand = `claude mcp add --transport http pulsegrid ${directApiEndpoint} --header "Authorization: Bearer ${displayToken}"`;
+  const claudeCodeCommand = `claude mcp add --transport http pulsegrid ${primaryEndpoint} --header "Authorization: Bearer ${displayToken}"`;
   const inspectorCommand = `npx @modelcontextprotocol/inspector`;
   const curlCommand = `curl -sS -X POST ${endpointUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Accept: application/json, text/event-stream" \\\n  -H "Authorization: Bearer ${displayToken}" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'`;
 
@@ -478,19 +482,55 @@ export function McpSetupPage() {
             <CardTitle>Connect an MCP Client</CardTitle>
             <CardDescription>
               Endpoint:{" "}
-              <span className="pg-mono mcp-wrap-token">{directApiEndpoint}</span>{" "}
-              (also proxied at{" "}
-              <span className="pg-mono mcp-wrap-token">{endpointUrl}</span>)
+              <span className="pg-mono mcp-wrap-token">{primaryEndpoint}</span>
+              {isLocalDev ? (
+                <>
+                  {" "}
+                  (also proxied at{" "}
+                  <span className="pg-mono mcp-wrap-token">{endpointUrl}</span>)
+                </>
+              ) : (
+                <> · Supports OAuth 2.1 (ChatGPT, Claude.ai) &amp; Bearer PATs</>
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue="json">
+            <Tabs defaultValue="oauth">
               <TabsList aria-label="MCP client setup guides">
+                <TabsTrigger value="oauth">ChatGPT / Claude.ai</TabsTrigger>
                 <TabsTrigger value="json">Antigravity / Cursor</TabsTrigger>
                 <TabsTrigger value="claude">Claude Code</TabsTrigger>
                 <TabsTrigger value="inspector">Inspector</TabsTrigger>
                 <TabsTrigger value="curl">curl</TabsTrigger>
               </TabsList>
+
+              <TabsContent value="oauth">
+                <div className="mcp-snippet-box">
+                  <div className="mcp-snippet-header">
+                    <span className="pg-mono">Remote MCP Server URL (OAuth 2.1 + PKCE)</span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        void handleCopy("snippet-oauth", endpointUrl, "MCP URL")
+                      }
+                    >
+                      {copiedKey === "snippet-oauth" ? "Copied!" : "Copy URL"}
+                    </Button>
+                  </div>
+                  <pre className="mcp-code-block">{endpointUrl}</pre>
+                  <p className="hero-subtitle">
+                    Paste this URL into <strong>ChatGPT</strong> or{" "}
+                    <strong>Claude.ai</strong> custom MCP connectors with{" "}
+                    <strong>OAuth</strong> authentication. PulseGrid automatically
+                    advertises{" "}
+                    <span className="pg-mono">
+                      /.well-known/oauth-protected-resource
+                    </span>{" "}
+                    and prompts you to approve workspace &amp; role scope.
+                  </p>
+                </div>
+              </TabsContent>
 
               <TabsContent value="json">
                 <div className="mcp-snippet-box">
@@ -557,12 +597,12 @@ export function McpSetupPage() {
                   <pre className="mcp-code-block">{inspectorCommand}</pre>
                   <p className="hero-subtitle">
                     In MCP Inspector, choose <strong>Streamable HTTP</strong>,
-                    enter <span className="pg-mono">{directApiEndpoint}</span>,
+                    enter <span className="pg-mono">{primaryEndpoint}</span>,
                     and add header{" "}
                     <span className="pg-mono">
                       Authorization: Bearer {displayToken}
-                    </span>
-                    .
+                    </span>{" "}
+                    (or connect via OAuth 2.1).
                   </p>
                 </div>
               </TabsContent>

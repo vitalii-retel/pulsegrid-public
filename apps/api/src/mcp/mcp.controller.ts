@@ -5,6 +5,7 @@ import {
 } from "@modelcontextprotocol/node";
 import type { Request, Response } from "express";
 import { APP_CONFIG_TOKEN, type AppConfig } from "../config/env.js";
+import { McpOAuthService } from "./mcp-oauth.service.js";
 import { McpServerService } from "./mcp-server.service.js";
 import { McpTokensService } from "./mcp-tokens.service.js";
 
@@ -53,6 +54,7 @@ export class McpController {
     @Inject(APP_CONFIG_TOKEN) config: AppConfig,
     @Inject(McpTokensService) private readonly tokensService: McpTokensService,
     @Inject(McpServerService) private readonly serverService: McpServerService,
+    @Inject(McpOAuthService) private readonly oauthService: McpOAuthService,
   ) {
     this.validateOrigin = originValidation(buildAllowedOriginHostnames(config));
   }
@@ -90,9 +92,15 @@ export class McpController {
       return;
     }
 
+    const resourceMetadataUrl =
+      this.oauthService.getProtectedResourceMetadataUrl();
+
     const rawToken = extractBearerToken(req);
     if (!rawToken) {
-      res.setHeader("WWW-Authenticate", 'Bearer realm="PulseGrid MCP"');
+      res.setHeader(
+        "WWW-Authenticate",
+        `Bearer realm="PulseGrid MCP", resource_metadata="${resourceMetadataUrl}"`,
+      );
       res.status(401).json({
         jsonrpc: "2.0",
         error: {
@@ -109,7 +117,7 @@ export class McpController {
     if (!principal) {
       res.setHeader(
         "WWW-Authenticate",
-        'Bearer realm="PulseGrid MCP", error="invalid_token"',
+        `Bearer realm="PulseGrid MCP", error="invalid_token", resource_metadata="${resourceMetadataUrl}"`,
       );
       res.status(401).json({
         jsonrpc: "2.0",

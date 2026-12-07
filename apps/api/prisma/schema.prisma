@@ -69,6 +69,8 @@ model Workspace {
   incidents       Incident[]
   commands        DeviceCommand[]
   mcpTokens       McpAccessToken[]
+  mcpOAuthCodes   McpOAuthAuthorizationCode[]
+  mcpOAuthRefresh McpOAuthRefreshToken[]
   auditLogs       AuditLog[]
 }
 
@@ -86,6 +88,8 @@ model User {
   createdDeviceKeys DeviceApiKey[]  @relation("DeviceApiKeyCreator")
   requestedCommands DeviceCommand[]  @relation("DeviceCommandRequester")
   mcpTokens         McpAccessToken[]
+  mcpOAuthCodes     McpOAuthAuthorizationCode[]
+  mcpOAuthRefresh   McpOAuthRefreshToken[]
   auditLogs         AuditLog[]       @relation("AuditActorUser")
 }
 
@@ -184,6 +188,56 @@ model McpAccessToken {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([workspaceId, userId])
+}
+
+model McpOAuthClient {
+  id           String   @id @default(cuid())
+  clientId     String   @unique
+  clientName   String
+  redirectUris String[]
+  createdAt    DateTime @default(now())
+}
+
+model McpOAuthAuthorizationCode {
+  id            String        @id @default(cuid())
+  codeHash      String        @unique
+  clientId      String
+  userId        String
+  workspaceId   String
+  roleScope     WorkspaceRole
+  redirectUri   String
+  codeChallenge String
+  resource      String?
+  scope         String
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  createdAt     DateTime      @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([workspaceId, userId])
+}
+
+model McpOAuthRefreshToken {
+  id          String        @id @default(cuid())
+  tokenHash   String        @unique
+  clientId    String
+  userId      String
+  workspaceId String
+  roleScope   WorkspaceRole
+  scope       String
+  expiresAt   DateTime
+  rotatedAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime      @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
   @@index([workspaceId, userId])
 }
 

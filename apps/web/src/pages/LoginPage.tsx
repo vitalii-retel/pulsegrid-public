@@ -29,6 +29,11 @@ export function LoginPage() {
 
   const { searchParams, updateParams } = useUrlState();
   const mode = parseEnumParam(searchParams.get("tab"), LOGIN_TABS, "signin");
+  const rawNext = searchParams.get("next");
+  const postLoginTarget =
+    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
+      ? rawNext
+      : "/";
   const setMode = (next: string) => {
     const valid = parseEnumParam(next, LOGIN_TABS, "signin");
     updateParams(
@@ -59,7 +64,7 @@ export function LoginPage() {
         title: "Signed in",
         description: "HttpOnly session cookies are active.",
       });
-      navigate("/");
+      navigate(postLoginTarget);
     } catch (err) {
       setErrorMessage(
         err instanceof ApiError ? err.message : "Unable to sign in right now.",
@@ -85,7 +90,7 @@ export function LoginPage() {
         title: "Account created",
         description: "Your workspace is ready.",
       });
-      navigate("/");
+      navigate(postLoginTarget);
     } catch (err) {
       setErrorMessage(
         err instanceof ApiError
@@ -107,7 +112,7 @@ export function LoginPage() {
         title: "Demo Workspace launched",
         description: "Loaded pre-seeded Homelab Demo Fleet.",
       });
-      navigate("/");
+      navigate(postLoginTarget);
     } catch (err) {
       setErrorMessage(
         err instanceof ApiError

@@ -35,6 +35,22 @@ export default defineConfig({
         target: "http://localhost:3001",
         changeOrigin: true,
       },
+      "/.well-known": {
+        target: "http://localhost:3001",
+        changeOrigin: true,
+      },
+      "/oauth/register": {
+        target: "http://localhost:3001",
+        changeOrigin: true,
+      },
+      "/oauth/token": {
+        target: "http://localhost:3001",
+        changeOrigin: true,
+      },
+      "/oauth/revoke": {
+        target: "http://localhost:3001",
+        changeOrigin: true,
+      },
     },
   },
 });

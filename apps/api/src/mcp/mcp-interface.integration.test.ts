@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   afterAll,
   beforeAll,
@@ -516,5 +517,205 @@ describe("Remote MCP Server, PAT Security & MCP App Widgets (Phase 5)", () => {
       })
       .expect(200);
     expect(previewCallRes.body.structuredContent.kind).toBe("device-card");
+  });
+
+  it("supports MCP OAuth 2.1 discovery (RFC 9728 / RFC 8414), Dynamic Client Registration, PKCE S256 code exchange, refresh rotation, and revocation", async () => {
+    const httpServer = ctx.app.getHttpServer();
+
+    // 1. Unauthenticated POST /mcp advertises resource_metadata in WWW-Authenticate
+    const unauthRes = await request(httpServer)
+      .post("/mcp")
+      .set("Accept", "application/json, text/event-stream")
+      .send({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
+      .expect(401);
+    expect(unauthRes.headers["www-authenticate"]).toContain(
+      'resource_metadata="http://localhost:5173/.well-known/oauth-protected-resource"',
+    );
+
+    // 2. Protected Resource Metadata & Authorization Server Metadata
+    const prmRes = await request(httpServer)
+      .get("/.well-known/oauth-protected-resource")
+      .expect(200);
+    expect(prmRes.body.resource).toBe("http://localhost:5173/mcp");
+    expect(prmRes.body.authorization_servers).toEqual([
+      "http://localhost:5173",
+    ]);
+
+    const prmPathRes = await request(httpServer)
+      .get("/.well-known/oauth-protected-resource/mcp")
+      .expect(200);
+    expect(prmPathRes.body.resource).toBe("http://localhost:5173/mcp");
+
+    const asRes = await request(httpServer)
+      .get("/.well-known/oauth-authorization-server")
+      .expect(200);
+    expect(asRes.body.issuer).toBe("http://localhost:5173");
+    expect(asRes.body.authorization_endpoint).toBe(
+      "http://localhost:5173/oauth/authorize",
+    );
+    expect(asRes.body.token_endpoint).toBe("http://localhost:5173/oauth/token");
+    expect(asRes.body.registration_endpoint).toBe(
+      "http://localhost:5173/oauth/register",
+    );
+    expect(asRes.body.code_challenge_methods_supported).toContain("S256");
+
+    // 3. Dynamic Client Registration (rejects unsafe http:// non-localhost redirect URI)
+    await request(httpServer)
+      .post("/oauth/register")
+      .send({
+        client_name: "Unsafe Client",
+        redirect_uris: ["http://evil.example.com/callback"],
+      })
+      .expect(400);
+
+    const redirectUri =
+      "https://chatgpt.com/connector_platform_oauth_redirect";
+    const regRes = await request(httpServer)
+      .post("/oauth/register")
+      .send({
+        client_name: "ChatGPT Connector",
+        redirect_uris: [redirectUri],
+      })
+      .expect(201);
+    const clientId = regRes.body.client_id as string;
+    expect(clientId).toMatch(/^pg_oauth_client_/);
+
+    // 4. PKCE S256 authorize-context + authenticated user approval
+    const codeVerifier = "pulsegrid-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz";
+    const codeChallenge = createHash("sha256")
+      .update(codeVerifier)
+      .digest("base64url");
+
+    const ctxRes = await request(httpServer)
+      .get("/api/v1/mcp/oauth/authorize-context")
+      .query({
+        response_type: "code",
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_challenge: codeChallenge,
+        code_challenge_method: "S256",
+        state: "state-abc",
+        resource: "http://localhost:5173/mcp",
+      })
+      .expect(200);
+    expect(ctxRes.body.clientName).toBe("ChatGPT Connector");
+
+    const { agent, workspaceId } = await loginDemo();
+    const approveRes = await agent
+      .post("/api/v1/mcp/oauth/approve")
+      .send({
+        clientId,
+        redirectUri,
+        codeChallenge,
+        codeChallengeMethod: "S256",
+        workspaceId,
+        roleScope: "OPERATOR",
+        state: "state-abc",
+        resource: "http://localhost:5173/mcp",
+      })
+      .expect(201);
+
+    const redirectUrl = new URL(approveRes.body.redirectUrl as string);
+    expect(redirectUrl.origin + redirectUrl.pathname).toBe(redirectUri);
+    expect(redirectUrl.searchParams.get("state")).toBe("state-abc");
+    expect(redirectUrl.searchParams.get("iss")).toBe("http://localhost:5173");
+    const authCode = redirectUrl.searchParams.get("code")!;
+    expect(authCode).toMatch(/^pg_oauth_code_/);
+
+    // 5. Token exchange rejects wrong PKCE verifier
+    await request(httpServer)
+      .post("/oauth/token")
+      .type("form")
+      .send({
+        grant_type: "authorization_code",
+        code: authCode,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_verifier: "wrong-verifier-0123456789abcdefghijklmnopqrstuvwxyz",
+      })
+      .expect(400);
+
+    // 6. Token exchange with valid PKCE verifier succeeds (form-urlencoded)
+    const tokenRes = await request(httpServer)
+      .post("/oauth/token")
+      .type("form")
+      .send({
+        grant_type: "authorization_code",
+        code: authCode,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_verifier: codeVerifier,
+        resource: "http://localhost:5173/mcp",
+      })
+      .expect(200);
+
+    const accessToken = tokenRes.body.access_token as string;
+    const refreshToken = tokenRes.body.refresh_token as string;
+    expect(accessToken.startsWith(MCP_ACCESS_TOKEN_PREFIX)).toBe(true);
+    expect(refreshToken).toMatch(/^pg_mcp_rt_/);
+    expect(tokenRes.body.token_type).toBe("Bearer");
+
+    // 7. Replaying authorization code fails
+    await request(httpServer)
+      .post("/oauth/token")
+      .type("form")
+      .send({
+        grant_type: "authorization_code",
+        code: authCode,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_verifier: codeVerifier,
+      })
+      .expect(400);
+
+    // 8. OAuth access token works against /mcp
+    const mcpClient = await createMcpClient(accessToken);
+    try {
+      const devicesRes = await mcpClient.callTool({
+        name: "list_devices",
+        arguments: {},
+      });
+      expect(devicesRes.isError).toBeFalsy();
+    } finally {
+      await mcpClient.close();
+    }
+
+    // 9. Refresh token rotates and issues a fresh working access token
+    const refreshedRes = await request(httpServer)
+      .post("/oauth/token")
+      .type("form")
+      .send({
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: clientId,
+      })
+      .expect(200);
+    expect(refreshedRes.body.access_token).not.toBe(accessToken);
+    expect(refreshedRes.body.refresh_token).not.toBe(refreshToken);
+
+    // Replaying rotated refresh token fails
+    await request(httpServer)
+      .post("/oauth/token")
+      .type("form")
+      .send({
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: clientId,
+      })
+      .expect(400);
+
+    // 10. Revoking the new access token immediately blocks /mcp
+    await request(httpServer)
+      .post("/oauth/revoke")
+      .type("form")
+      .send({ token: refreshedRes.body.access_token })
+      .expect(200);
+
+    await request(httpServer)
+      .post("/mcp")
+      .set("Authorization", `Bearer ${refreshedRes.body.access_token}`)
+      .set("Accept", "application/json, text/event-stream")
+      .send({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} })
+      .expect(401);
   });
 });

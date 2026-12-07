@@ -72,7 +72,7 @@ export function AppShell() {
                     Commands
                   </NavLink>
                   <NavLink
-                    to="/mcp"
+                    to="/mcp-setup"
                     className={({ isActive }) =>
                       `app-nav__link${isActive ? " app-nav__link--active" : ""}`
                     }
