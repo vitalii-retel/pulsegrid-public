@@ -1,0 +1,47 @@
+name: Mirror to Public Repo
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "*"
+  workflow_dispatch:
+
+concurrency:
+  group: mirror-public
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    if: github.repository == 'vitalii-retel/pulsegrid'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout full repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push main and tags to vitalii-retel/pulsegrid-public
+        env:
+          PUBLIC_MIRROR_SSH_KEY: ${{ secrets.PUBLIC_MIRROR_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PUBLIC_MIRROR_SSH_KEY" ]; then
+            echo "ERROR: PUBLIC_MIRROR_SSH_KEY secret is not configured." >&2
+            exit 1
+          fi
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$PUBLIC_MIRROR_SSH_KEY" > ~/.ssh/mirror_key
+          chmod 600 ~/.ssh/mirror_key
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mirror_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git push git@github.com:vitalii-retel/pulsegrid-public.git HEAD:refs/heads/main
+          git push --tags git@github.com:vitalii-retel/pulsegrid-public.git

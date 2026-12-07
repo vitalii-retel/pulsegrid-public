@@ -20,6 +20,7 @@ env:
 
 jobs:
   verify:
+    if: github.repository == 'vitalii-retel/pulsegrid'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -69,6 +70,7 @@ jobs:
 
   build-and-push:
     needs: verify
+    if: github.repository == 'vitalii-retel/pulsegrid'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -120,7 +122,7 @@ jobs:
 
   deploy:
     needs: build-and-push
-    if: github.ref == 'refs/heads/main'
+    if: github.repository == 'vitalii-retel/pulsegrid' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, linux, proxmox]
     environment:
       name: production
