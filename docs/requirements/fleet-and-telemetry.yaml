@@ -28,15 +28,23 @@ requirements:
         rule: >-
           Authorized workspace operators can start, stop, and trigger fault scenarios (such as a thermal
           spike or signal drop) in the built-in telemetry simulator, feeding the exact same ingestion
-          pipeline as external devices.
+          pipeline as external devices. A running simulator automatically stops after a bounded duration
+          (default 10 minutes), records a system auto-stop audit entry, and broadcasts its stopped status
+          so telemetry generation does not run indefinitely.
         examples:
           - given: The simulator is running in the Demo Workspace
             when: An operator triggers a thermal spike scenario on esp32-lab-02
             then: Elevated temperature points appear in the live chart and trigger matching threshold alert rules
+          - given: An operator starts the simulator in a workspace and leaves it running
+            when: The 10-minute auto-stop duration elapses without a manual stop
+            then: The simulator stops automatically, records a system auto-stop audit event, and broadcasts the stopped status
     tests:
       - id: TEST-telemetry-ingest-and-simulator
         rules:
           - validated-device-ingest
+          - built-in-simulator-control
+      - id: TEST-simulator-auto-stop
+        rules:
           - built-in-simulator-control
 
   - id: REQ-telemetry-queries-and-sse

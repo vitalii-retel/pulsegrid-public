@@ -17,7 +17,7 @@ PulseGrid is a full-stack IoT, Edge & Homelab Telemetry and Command Console buil
 - **Keep it simple & avoid overengineering:** Implement the smallest clean vertical slice that satisfies the requirement, and avoid unrelated refactors. Do not introduce extra indirection or speculative abstractions (e.g., generic repository wrappers over Prisma, factories for a single implementation, premature caching/queues, or unrequested configurability) until a concrete requirement or second implementation justifies it. Only keep the upfront structure explicitly required by the guardrails below.
 - **Always use latest stable dependencies:** Never guess package versions from memory. Query the registry (`npm view <pkg> version` or `npm install <pkg>@latest`) and use the latest compatible stable release for every dependency unless a documented peer-dependency or compatibility constraint requires holding a package back (see `docs/conventions/tooling-and-ci.md`).
 - **Verify before finishing:** Always run `./scripts/verify.sh` (and browser/API checks for UI or runtime changes) before declaring work done.
-- **Ship via Pull Request by default:** Whenever committing or shipping changes, follow the `pr-ship` skill (`.agents/skills/pr-ship/SKILL.md`): create a feature branch, commit, push, open a PR, wait for verification pipelines, merge with a merge commit (`--merge --delete-branch`), switch back to `main`, and pull latest. Never commit directly to `main` unless the user explicitly asks to.
+- **Ship via Pull Request by default:** Whenever committing or shipping changes, follow the `pr-ship` skill (`.agents/skills/pr-ship/SKILL.md`): create a feature branch, commit, push, open a PR, wait for verification pipelines, watch the PR for review comments and approval (fixing any comments first), and merge with a merge commit (`--merge --delete-branch`) only after explicit user approval (unless the user explicitly asked to auto-merge), then switch back to `main` and pull latest. Never commit directly to `main` unless the user explicitly asks to.
 
 ---
 
@@ -55,4 +55,4 @@ When adding or changing a feature:
 4. Implement cleanly across the affected vertical slice (`packages/shared` → `apps/api` → `apps/web` / `apps/mcp-ui`).
 5. Add automated tests and map every `TEST-*` ID in the area's `verification.yaml` before flipping a requirement to `approved`.
 6. Run `./scripts/verify.sh` and confirm zero errors.
-7. When committing/shipping, follow `.agents/skills/pr-ship/SKILL.md` (branch → commit → push → PR → wait for CI → merge commit + delete branch → sync `main`).
+7. When committing/shipping, follow `.agents/skills/pr-ship/SKILL.md` (branch → commit → push → PR → wait for CI → watch for review comments & approval → merge commit + delete branch → sync `main`).

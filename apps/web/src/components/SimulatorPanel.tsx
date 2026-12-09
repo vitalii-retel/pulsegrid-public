@@ -76,7 +76,7 @@ export function SimulatorPanel({
         title: isRunning ? "Simulator stopped" : "Telemetry simulator started",
         description: isRunning
           ? "Periodic telemetry generation paused."
-          : `Streaming live readings every ${(updated.intervalMs / 1000).toFixed(1)}s via TelemetryIngestionService.`,
+          : `Streaming live readings every ${(updated.intervalMs / 1000).toFixed(1)}s via TelemetryIngestionService (auto-stops after 10 min).`,
       });
     } catch (err) {
       notify({
@@ -131,6 +131,15 @@ export function SimulatorPanel({
 
   const isRunning = simulator?.running ?? false;
   const intervalSeconds = ((simulator?.intervalMs ?? 2500) / 1000).toFixed(1);
+  const autoStopLabel = (() => {
+    if (!simulator?.autoStopAt) return "auto-stops after 10 min";
+    const date = new Date(simulator.autoStopAt);
+    if (Number.isNaN(date.getTime())) return "auto-stops after 10 min";
+    return `auto-stops at ${date.toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    })}`;
+  })();
 
   return (
     <Card>
@@ -179,8 +188,8 @@ export function SimulatorPanel({
                 </Button>
                 <span className="simulator-stream-hint">
                   {isRunning
-                    ? `Streaming periodic readings for all workspace devices every ${intervalSeconds}s.`
-                    : `Generates periodic readings for all workspace devices every ${intervalSeconds}s.`}
+                    ? `Streaming periodic readings for all workspace devices every ${intervalSeconds}s (${autoStopLabel}).`
+                    : `Generates periodic readings for all workspace devices every ${intervalSeconds}s (auto-stops after 10 min).`}
                 </span>
               </>
             ) : (

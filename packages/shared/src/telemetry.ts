@@ -241,6 +241,7 @@ export const SimulatorStatusSchema = z.object({
   intervalMs: z.number().int().positive(),
   tickCount: z.number().int().nonnegative(),
   lastTickAt: z.iso.datetime().nullable(),
+  autoStopAt: z.iso.datetime().nullable().optional(),
   activeScenarios: z.array(SimulatorActiveScenarioSchema),
 });
 export type SimulatorStatus = z.infer<typeof SimulatorStatusSchema>;

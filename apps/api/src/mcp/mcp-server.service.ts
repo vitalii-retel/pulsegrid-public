@@ -847,11 +847,15 @@ export class McpServerService {
                   principal.userId,
                   "mcp",
                 );
+          const autoStopNote =
+            status.running && status.autoStopAt
+              ? `, auto-stops at ${status.autoStopAt}`
+              : "";
           return {
             content: [
               {
                 type: "text",
-                text: `Telemetry simulator is now ${status.running ? "RUNNING" : "STOPPED"} (ticks=${status.tickCount}).`,
+                text: `Telemetry simulator is now ${status.running ? "RUNNING" : "STOPPED"} (ticks=${status.tickCount}${autoStopNote}).`,
               },
             ],
             structuredContent: { simulator: status },

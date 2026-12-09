@@ -25,6 +25,7 @@ import { TelemetryIngestionService } from "../telemetry/telemetry-ingestion.serv
 
 const DEFAULT_INTERVAL_MS = 2500;
 const DEFAULT_SCENARIO_TICKS = 5;
+export const DEFAULT_AUTO_STOP_MS = 10 * 60 * 1000;
 
 interface MetricProfile {
   metric: string;
@@ -50,7 +51,9 @@ interface WorkspaceSimulatorState {
   intervalMs: number;
   tickCount: number;
   lastTickAt: Date | null;
+  autoStopAt: Date | null;
   timer: NodeJS.Timeout | null;
+  autoStopTimer: NodeJS.Timeout | null;
   inFlight: boolean;
   activeScenarios: Map<string, ActiveScenarioState>;
   metricValues: Map<string, number>;
@@ -210,13 +213,22 @@ export class SimulatorService implements OnModuleDestroy {
     @Inject(AuditService) private readonly auditService: AuditService,
   ) {}
 
+  private clearTimers(state: WorkspaceSimulatorState): void {
+    if (state.timer) {
+      clearInterval(state.timer);
+      state.timer = null;
+    }
+    if (state.autoStopTimer) {
+      clearTimeout(state.autoStopTimer);
+      state.autoStopTimer = null;
+    }
+  }
+
   onModuleDestroy(): void {
     for (const state of this.states.values()) {
-      if (state.timer) {
-        clearInterval(state.timer);
-        state.timer = null;
-      }
+      this.clearTimers(state);
       state.running = false;
+      state.autoStopAt = null;
     }
     this.states.clear();
   }
@@ -230,7 +242,9 @@ export class SimulatorService implements OnModuleDestroy {
         intervalMs: DEFAULT_INTERVAL_MS,
         tickCount: 0,
         lastTickAt: null,
+        autoStopAt: null,
         timer: null,
+        autoStopTimer: null,
         inFlight: false,
         activeScenarios: new Map(),
         metricValues: new Map(),
@@ -257,6 +271,7 @@ export class SimulatorService implements OnModuleDestroy {
       intervalMs: state.intervalMs,
       tickCount: state.tickCount,
       lastTickAt: state.lastTickAt ? state.lastTickAt.toISOString() : null,
+      autoStopAt: state.autoStopAt ? state.autoStopAt.toISOString() : null,
       activeScenarios,
     };
   }
@@ -285,22 +300,34 @@ export class SimulatorService implements OnModuleDestroy {
     const state = this.getOrCreateState(workspaceId);
     const intervalMs = input.intervalMs ?? state.intervalMs ?? DEFAULT_INTERVAL_MS;
 
-    if (state.timer) {
-      clearInterval(state.timer);
-      state.timer = null;
-    }
+    this.clearTimers(state);
 
     state.intervalMs = intervalMs;
     state.running = true;
+    state.autoStopAt = new Date(Date.now() + DEFAULT_AUTO_STOP_MS);
 
     await this.runTick(workspaceId);
 
-    state.timer = setInterval(() => {
-      void this.runTick(workspaceId).catch(() => {
-        // Keep simulator resilient across transient tick errors
-      });
-    }, intervalMs);
-    state.timer.unref?.();
+    if (state.running) {
+      state.timer = setInterval(() => {
+        void this.runTick(workspaceId).catch(() => {
+          // Keep simulator resilient across transient tick errors
+        });
+      }, intervalMs);
+      state.timer.unref?.();
+
+      const remainingMs = Math.max(
+        0,
+        (state.autoStopAt?.getTime() ?? Date.now() + DEFAULT_AUTO_STOP_MS) -
+          Date.now(),
+      );
+      state.autoStopTimer = setTimeout(() => {
+        void this.autoStop(workspaceId).catch(() => {
+          // Keep simulator cleanup resilient if audit logging fails
+        });
+      }, remainingMs);
+      state.autoStopTimer.unref?.();
+    }
 
     await this.auditService.record({
       workspaceId,
@@ -309,7 +336,10 @@ export class SimulatorService implements OnModuleDestroy {
       action: "simulator.started",
       targetType: "simulator",
       targetId: workspaceId,
-      metadata: { intervalMs },
+      metadata: {
+        intervalMs,
+        autoStopAt: state.autoStopAt?.toISOString() ?? null,
+      },
     });
 
     return this.broadcastStatus(state);
@@ -321,11 +351,9 @@ export class SimulatorService implements OnModuleDestroy {
     channel: AuditChannel = "web",
   ): Promise<SimulatorStatus> {
     const state = this.getOrCreateState(workspaceId);
-    if (state.timer) {
-      clearInterval(state.timer);
-      state.timer = null;
-    }
+    this.clearTimers(state);
     state.running = false;
+    state.autoStopAt = null;
 
     await this.auditService.record({
       workspaceId,
@@ -338,6 +366,31 @@ export class SimulatorService implements OnModuleDestroy {
     });
 
     return this.broadcastStatus(state);
+  }
+
+  private async autoStop(workspaceId: string): Promise<void> {
+    const state = this.states.get(workspaceId);
+    if (!state || !state.running) {
+      return;
+    }
+
+    this.clearTimers(state);
+    state.running = false;
+    state.autoStopAt = null;
+    this.broadcastStatus(state);
+
+    await this.auditService.record({
+      workspaceId,
+      actorUserId: null,
+      channel: "system",
+      action: "simulator.auto_stopped",
+      targetType: "simulator",
+      targetId: workspaceId,
+      metadata: {
+        tickCount: state.tickCount,
+        autoStopMs: DEFAULT_AUTO_STOP_MS,
+      },
+    });
   }
 
   async triggerScenario(
