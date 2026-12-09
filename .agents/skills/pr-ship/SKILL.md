@@ -76,7 +76,10 @@ Follow this procedure by default whenever committing or shipping changes in Puls
      4. Reply to the PR comments (or post a concise summary comment) noting what was fixed.
      5. Watch `gh pr checks --watch` until green, then resume watching the PR for further feedback or approval.
    - **Stop watching** once one of these occurs:
-     - The user approves the PR (a GitHub `APPROVED` review or explicit approval in chat/PR comment) with no unaddressed comments → proceed to Step 8.
+     - The user approves the PR with no unaddressed comments → proceed to Step 8. Because GitHub does not allow a PR author to submit an `APPROVED` review on their own PR, any of the following counts as approval:
+       - A GitHub `APPROVED` review.
+       - A PR comment or review comment (`comments` / `reviews[].body`) from the user indicating it looks good and can be merged (e.g., `"LGTM"`, `"looks good"`, `"approved"`, `"you can merge it"`).
+       - An explicit approval message from the user in chat.
      - The user merges or closes the PR themselves → cancel the watch schedule and proceed to Step 9 (if merged).
 
 8. **Complete (merge) the PR**
