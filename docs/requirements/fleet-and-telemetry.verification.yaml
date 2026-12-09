@@ -8,6 +8,12 @@ verifications:
     ref: "apps/api/src/telemetry/fleet-and-telemetry.integration.test.ts :: TEST-telemetry-ingest-and-simulator: ingests validated HTTPS device telemetry with alert evaluation and queued command piggybacking, and controls server-side simulator with fault scenarios"
     notes: Verifies DeviceApiKeyGuard auth on POST /api/v1/ingest/telemetry, payload validation, TelemetryIngestionService persistence, device last-seen and status updates, alert rule evaluation with incident deduplication, queued command piggybacking, and RBAC-protected server-side Telemetry Simulator start/stop and fault scenarios (thermal_spike, signal_drop, recovery).
 
+  - testId: TEST-simulator-auto-stop
+    runner: vitest
+    tier: unit
+    ref: "apps/api/src/simulator/simulator.service.test.ts :: TEST-simulator-auto-stop: automatically stops a running simulator after 10 minutes, records a system audit event, and broadcasts stopped status"
+    notes: Verifies 10-minute default auto-stop timer lifecycle in SimulatorService (autoStopAt exposure, automatic stop after 10 minutes, system audit log, SSE broadcast, manual stop cleanup, and timer reset on restart).
+
   - testId: TEST-telemetry-queries-and-sse
     runner: vitest
     tier: integration

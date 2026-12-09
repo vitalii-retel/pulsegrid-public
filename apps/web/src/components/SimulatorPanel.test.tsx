@@ -111,5 +111,6 @@ describe("SimulatorPanel", () => {
       { scenario: "thermal_spike", deviceId: "dev_1" },
     ]);
     expect(onSimulatorChange).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/auto-stops after 10 min/i)).toBeInTheDocument();
   });
 });

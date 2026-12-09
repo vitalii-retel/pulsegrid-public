@@ -314,6 +314,7 @@ describe("Fleet Telemetry Ingestion, Simulator, Time-Range Queries & Live SSE", 
       .expect(200);
     expect(startRes.body.running).toBe(true);
     expect(startRes.body.tickCount).toBeGreaterThanOrEqual(1);
+    expect(typeof startRes.body.autoStopAt).toBe("string");
 
     const afterStartPoints = await ctx.prisma.client.telemetryPoint.count({
       where: { workspaceId: demoWorkspaceId },
@@ -362,6 +363,7 @@ describe("Fleet Telemetry Ingestion, Simulator, Time-Range Queries & Live SSE", 
       .post(`/api/v1/workspaces/${demoWorkspaceId}/simulator/stop`)
       .expect(200);
     expect(stopRes.body.running).toBe(false);
+    expect(stopRes.body.autoStopAt).toBeNull();
   });
 
   it("TEST-telemetry-queries-and-sse: queries historical device and zone time windows with summary stats and streams workspace-scoped live SSE events", async () => {
